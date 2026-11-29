@@ -1,0 +1,32 @@
+# Local environments, credentials and generated files
+.venv/
+.env
+.env.*
+!.env.example
+!**/.env.example
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+node_modules/
+.next/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.DS_Store
+.local/
+data/
+outputs/
+*.db
+*.db-shm
+*.db-wal
+# Source documents are not application code.
+/*.pdf
+/*.docx
+
+limits

@@ -1,0 +1,1 @@
+resource_id,environment,role,os,cpu,ram_gib,disk_type,disk_free_gib,gpu_model,gpu_count,vram_per_gpu_gib,driver_runtime,network_notes,container_runtime,owner,access_status,survey_status,surveyed_at,evidence_reference,notes
