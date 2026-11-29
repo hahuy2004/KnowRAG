@@ -6,9 +6,9 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
-from doc_assistant.common.config import Settings
-from doc_assistant.common.health import check_dependency, database_probe, http_probe
-from doc_assistant.common.observability import JsonFormatter
+from shared.common.config import Settings
+from shared.common.health import check_dependency, database_probe, http_probe
+from shared.common.observability import JsonFormatter
 
 
 def test_production_configuration_is_refused():
@@ -66,7 +66,7 @@ async def test_http_200_with_wrong_shape_is_not_ready(monkeypatch, dependency, s
         return httpx.Response(200, json={"status": "red", "service": "wrong"}, request=request)
 
     monkeypatch.setattr(
-        "doc_assistant.common.health.httpx.AsyncClient",
+        "shared.common.health.httpx.AsyncClient",
         lambda **kwargs: original_client(transport=httpx.MockTransport(transport)),
     )
     with pytest.raises(RuntimeError):

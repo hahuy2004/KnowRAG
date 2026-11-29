@@ -4,11 +4,10 @@
 
 ```text
 Browser
-  -> Next.js GET /api/system (server-side proxy, cùng origin)
-       -> Backend /health/live
-       -> Backend /api/v1/system/info
-       -> Backend /health/ready
-            -> PostgreSQL SELECT 1
+  -> React SPA (TypeScript + Vite)
+       -> GET /api/v1/system/status (qua Vite dev/preview proxy)
+          -> Backend tổng hợp liveness + system info + readiness trực tiếp
+             -> PostgreSQL SELECT 1
             -> Valkey PING
             -> Storage health endpoint
             -> RAG /health/ready
@@ -19,7 +18,23 @@ Browser
 
 Các probe chỉ được gọi khi flag tương ứng bật. API không gọi model hoặc xử lý tài liệu.
 
-FE gọi backend qua proxy cấu hình server-side; không nhận destination URL tùy ý từ browser. Browser không gọi DB/search/storage/RAG trực tiếp.
+FE không có API server. Vite dev/preview proxy chuyển tiếp `/api` tới BE theo `BACKEND_URL`
+chỉ đọc trong Node; không nhận destination URL tùy ý từ browser. Browser không gọi
+DB/search/storage/RAG trực tiếp. Khi host static build phải cấu hình reverse proxy riêng.
+
+```text
+frontend/          React SPA, src/components, src/lib, tests, Vite config
+backend/           FastAPI factory + system.py (aggregate cho dashboard)
+rag/               FastAPI factory riêng
+shared/            Contracts và common settings/health/logs/database/app factory
+infra/             compose.yaml, migrations/, nginx.conf.example
+tests/             Python tests dùng chung
+scripts/           Dev/check/smoke
+docs/              Hồ sơ theo stage
+```
+
+Hai API là process riêng nhưng cùng dùng các Python package trong một `pyproject.toml`
+và `.venv`; chưa tách thành hai bộ dependency/deployment độc lập.
 
 ## 2. API đã implement
 
@@ -34,7 +49,15 @@ Cả backend và RAG có:
 | `GET /docs` | Swagger của API hiện có | Development only |
 | `GET /openapi.json` | OpenAPI | Không có route user/notebook/upload/chat |
 
-Frontend có `GET /api/system` để tổng hợp ba probe backend. Proxy trả snapshot cả khi backend không reachable; lỗi cấu hình proxy trả 500 có message an toàn.
+Riêng **Backend** có `GET /api/v1/system/status` trả snapshot gồm `request_id`, `checked_at`,
+`live`, `info`, `ready` cho dashboard. Backend tổng hợp ngay trong process, không gọi HTTP
+vòng lại chính mình. Snapshot trả HTTP 200 khi API hoạt động dù `ready.data.status=not_ready`;
+`GET /health/ready` độc lập vẫn trả HTTP 503 khi dependency chưa sẵn sàng.
+Request ID của snapshot và readiness bên trong khớp nhau.
+
+Nếu BE offline, proxy không tạo snapshot thay thế: FE hiển thị lỗi an toàn và không đánh dấu
+BE/hạ tầng healthy. Client kiểm tra dữ liệu bằng Zod, có timeout 12 giây, hỗ trợ hủy request;
+proxy timeout 15 giây. FE không hiển thị raw error.
 
 Không có `/auth`, `/notebooks`, `/ingest`, `/retrieval`, `/chat` hoặc SSE endpoint. Schema sự kiện stream chỉ là contract chuẩn bị.
 
@@ -94,7 +117,7 @@ Contracts chưa chứng minh authentication, source grant hoặc state transitio
 ## 6. Logging và lỗi
 
 - `X-Request-ID` chỉ nhận UUID hợp lệ; giá trị khác được thay mới.
-- FE proxy tạo một ID cho ba HTTP calls; RAG probe truyền ID tiếp.
+- BE tạo hoặc giữ UUID request ID cho snapshot; readiness dùng cùng ID, RAG probe truyền ID tiếp.
 - JSON logs có event/service/route/status/duration/request ID.
 - Không ghi query string, request body, auth header hoặc raw exception vào application logs.
 - Exception 500 trả safe message; validation errors không echo input.
@@ -104,6 +127,13 @@ Contracts chưa chứng minh authentication, source grant hoặc state transitio
 
 ## 7. Database và deployment
 
-Một package Python chung cho hai process; không phải hai deployment production hoàn chỉnh. Migration chỉ metadata nền, không tự tạo business schema.
+Ba package Python `backend`, `rag`, `shared` được cài cùng nhau cho hai process; không phải
+hai deployment production hoàn chỉnh. Migration ở `infra/migrations/`, `alembic.ini` tại
+root trỏ tới đó. Migration chỉ metadata nền, không tự tạo business schema.
 
 Compose chỉ có hạ tầng; FE/BE/RAG chạy local. Nếu về sau container hóa app, phải cập nhật hostname allowlist, URLs theo service DNS, health/network, secrets và build targets; không chỉ đổi host thành `0.0.0.0`.
+
+`npm run build:web` tạo `frontend/dist/`. `npm run preview:web` chỉ phục vụ kiểm tra local.
+Mẫu `infra/nginx.conf.example` có static hosting, SPA fallback, proxy `/api` và security headers,
+chưa chạy Nginx thật. Header dev/preview được đặt trong `frontend/vite.config.ts`;
+static files tự nó không cấu hình HTTP headers cho hosting khác.

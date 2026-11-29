@@ -4,8 +4,8 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from doc_assistant.backend.main import create_app as backend_app
-from doc_assistant.rag.main import create_app as rag_app
+from backend.main import create_app as backend_app
+from rag.main import create_app as rag_app
 
 
 @pytest.mark.parametrize("factory,service", [(backend_app, "backend"), (rag_app, "rag")])

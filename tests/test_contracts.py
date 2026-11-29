@@ -3,7 +3,7 @@ from uuid import uuid4
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from doc_assistant.contracts import (
+from shared.contracts import (
     AuthorizedDocument,
     AuthorizedScope,
     Citation,

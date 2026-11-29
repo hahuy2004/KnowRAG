@@ -16,7 +16,7 @@ try {
             throw "Missing .venv. Follow docs/stage1/01_local_setup.md first."
         }
         $port = if ($Service -eq "backend") { 8000 } else { 8001 }
-        & $python -m uvicorn "doc_assistant.$Service.main:create_app" --factory --host 127.0.0.1 --port $port --reload --loop asyncio --no-access-log
+        & $python -m uvicorn "$Service.main:create_app" --factory --host 127.0.0.1 --port $port --reload --loop asyncio --no-access-log
     }
     if ($LASTEXITCODE -ne 0) { throw "Service exited with code $LASTEXITCODE" }
 } finally {

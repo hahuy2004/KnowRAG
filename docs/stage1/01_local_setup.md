@@ -3,7 +3,7 @@
 ## 1. Yêu cầu
 
 - Python 3.12 được khuyến nghị; project hỗ trợ 3.12–3.13.
-- Node.js 22.13+; ưu tiên LTS được Next.js hỗ trợ. Máy thực hiện dùng Node 26.13.
+- Node.js 22.13+; ưu tiên Node 24 LTS. FE dùng React + TypeScript + Vite; máy thực hiện dùng Node 26.13.
 - npm đi kèm Node; dùng `npm.cmd` nếu PowerShell chặn `npm.ps1`.
 - Docker Desktop/Engine + Compose chỉ cần khi chạy hạ tầng.
 - Chạy các lệnh bên dưới tại thư mục gốc chứa `pyproject.toml` và `package.json`.
@@ -23,6 +23,12 @@ npm.cmd ci
 
 Không bắt buộc activate `.venv`; gọi đúng Python như trên tránh nhầm môi trường.
 
+Nếu chuyển từ cấu trúc cũ: dừng các terminal server cũ bằng Ctrl+C, chạy lại `uv sync`
+và `npm.cmd ci`; không cần tạo lại `.venv`. Package Python nay là `backend`, `rag`, `shared`;
+workspace FE nằm trong `frontend/`. Các thư mục build/cache cũ không được sử dụng và không đưa vào Git.
+Ở máy thực hiện, các thư mục cũ đã được chuyển vào `.local/legacy-stage1/` để giữ bản dự phòng;
+không còn `apps/`, `src/` hoặc `migrations/` cũ ở root.
+
 ## 3. Chế độ A — chưa có Docker
 
 Có thể chạy ngay FE/BE/RAG để phát triển code:
@@ -30,13 +36,13 @@ Có thể chạy ngay FE/BE/RAG để phát triển code:
 **Terminal 1 — Backend:**
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn doc_assistant.backend.main:create_app --factory --host 127.0.0.1 --port 8000 --reload --loop asyncio --no-access-log
+.\.venv\Scripts\python.exe -m uvicorn backend.main:create_app --factory --host 127.0.0.1 --port 8000 --reload --loop asyncio --no-access-log
 ```
 
 **Terminal 2 — RAG API:**
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn doc_assistant.rag.main:create_app --factory --host 127.0.0.1 --port 8001 --reload --loop asyncio --no-access-log
+.\.venv\Scripts\python.exe -m uvicorn rag.main:create_app --factory --host 127.0.0.1 --port 8001 --reload --loop asyncio --no-access-log
 ```
 
 **Terminal 3 — Frontend:**
@@ -76,15 +82,15 @@ Sửa `.env`:
 ### 4.2. Bật dịch vụ
 
 ```powershell
-docker compose --profile core config --quiet
-docker compose --profile core up -d
+docker compose --env-file .env -f infra/compose.yaml --profile core config --quiet
+docker compose --env-file .env -f infra/compose.yaml --profile core up -d
 ```
 
 Profile `core` chạy PostgreSQL, Valkey và storage. Elasticsearch bật thêm:
 
 ```powershell
-docker compose --profile core --profile search up -d
-docker compose --profile core --profile search ps
+docker compose --env-file .env -f infra/compose.yaml --profile core --profile search up -d
+docker compose --env-file .env -f infra/compose.yaml --profile core --profile search ps
 ```
 
 Compose nội suy các credential bắt buộc; hãy điền đủ `.env` dù chưa bật mọi profile.
@@ -136,7 +142,7 @@ Khởi động lại BE/RAG để settings mới có hiệu lực. Bật flags k
 ### 4.5. Dừng hạ tầng
 
 ```powershell
-docker compose --profile core --profile search down
+docker compose --env-file .env -f infra/compose.yaml --profile core --profile search down
 ```
 
 Named volumes được giữ. Không dùng tùy chọn xóa volume trừ khi chủ động muốn mất dữ liệu local.
@@ -146,17 +152,24 @@ Named volumes được giữ. Không dùng tùy chọn xóa volume trừ khi ch�
 Nếu cần đổi backend:
 
 ```powershell
-Copy-Item apps/web/.env.example apps/web/.env.local
+Copy-Item frontend/.env.example frontend/.env.local
 ```
 
-Sửa `BACKEND_URL`, sau đó restart Next.js. Đây là biến server-side, không dùng `NEXT_PUBLIC_` để lộ cấu hình nội bộ.
+Sửa `BACKEND_URL`, sau đó restart Vite. Biến này chỉ cấu hình proxy trong process Node của Vite;
+không dùng prefix `VITE_` cho URL nội bộ hoặc secret. Browser luôn gọi `/api/v1/system/status`
+cùng origin, không gọi DB/search/storage trực tiếp.
 
-`.env.example` của FE có `NEXT_TELEMETRY_DISABLED=1`. Nếu muốn tắt telemetry ngay từ lệnh build đầu:
+Build và xem trước static files:
 
 ```powershell
-$env:NEXT_TELEMETRY_DISABLED="1"
 npm.cmd run build:web
+npm.cmd run preview:web
 ```
+
+Mở http://127.0.0.1:3000. Preview dùng proxy để kiểm tra local và không phải server production.
+Khi host `frontend/dist/` ở nơi khác phải cấu hình reverse proxy `/api` tới BE,
+và SPA fallback về `index.html`. Mẫu tham khảo local tại `infra/nginx.conf.example`
+chưa được runtime-test. Không public stage 1 vì chưa có auth.
 
 ## 6. Chạy kiểm thử
 
@@ -174,9 +187,11 @@ HTTP smoke sau khi build FE:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/smoke.py
+.\.venv\Scripts\python.exe scripts/smoke.py --dev
 ```
 
 Script mở port tạm, tự chạy/dừng các process do nó tạo; không cần Docker và không gọi model.
+Mặc định kiểm tra Vite preview của static build; `--dev` kiểm tra dev server.
 
 Integration thật chỉ bật sau khi hạ tầng + RAG đã chạy và flags đúng:
 
@@ -194,6 +209,8 @@ Không bật biến này cho unit test nếu chưa có hạ tầng.
 - **PowerShell chặn `.ps1`:** dùng các lệnh Python/`npm.cmd` trực tiếp; không cần đổi execution policy.
 - **Readiness 503:** đọc checks; phân biệt disabled, dependency lỗi và ứng dụng thiếu nghiệp vụ.
 - **Port đang dùng:** đổi port và URL tương ứng; không tắt process khác không thuộc dự án.
+- **`npm ci` báo `EPERM` trên file `.node`:** dừng các server cũ do bạn mở bằng Ctrl+C rồi thử lại;
+  Windows có thể đang khóa native DLL. Không tắt antivirus hoặc đổi Windows policy.
 - **Windows chặn native package:** không tắt Windows Security/App Control. SQLAlchemy đã chọn dòng 2.0 có Python fallback. Mypy có thể dùng bản build Python thuần được hỗ trợ:
 
 ```powershell

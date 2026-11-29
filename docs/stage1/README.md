@@ -15,7 +15,9 @@
 
 ## Kết luận ngắn
 
-- Đã code bộ khung FE, Backend và RAG API.
+- Đã code bộ khung FE React + TypeScript + Vite, Backend và RAG API.
+- Đã chia rõ `frontend/`, `backend/`, `rag/`, `shared/`, `infra/`, `scripts/`, `docs/`;
+  tests Python ở `tests/`, tests FE ở `frontend/tests/`.
 - Đã có dashboard đọc trạng thái thật, API diagnostics, contracts và migration nền.
 - Hướng chạy được chọn cho lần triển khai này: FE local bằng Node, BE/RAG local trong `.venv`, hạ tầng bằng Compose.
 - Đã có test tự động; chi tiết bằng chứng tại `03`, không suy từ mock thành kiểm thử dịch vụ thật.

@@ -9,16 +9,22 @@
 | Kiểm tra | Lệnh | Kết quả |
 |---|---|---|
 | Python lint | `python -m ruff check .` trong `.venv` | Pass |
-| Python types | `python -m mypy` | Pass, 12 source files |
-| Python tests | `python -m pytest -q` | 46 pass, 2 skipped |
+| Python types | `python -m mypy` | Pass, 13 source files |
+| Python tests | `python -m pytest -q` | 50 pass, 2 skipped |
 | FE lint | `npm.cmd run lint:web` | Pass |
-| FE types | `npm.cmd run typecheck:web` | Pass; Next build cũng type-check |
-| FE tests | `npm.cmd run test:web` | 8 pass, 2 test files |
-| FE build | `npm.cmd run build:web` | Pass, Next.js build |
-| Real HTTP smoke | `.venv` Python chạy `scripts/smoke.py` | Pass: Next proxy → Backend, RAG liveness |
+| FE types | `npm.cmd run typecheck:web` | Pass; build chạy `tsc --noEmit` trước Vite |
+| FE tests | `npm.cmd run test:web` | 9 pass, 2 test files |
+| FE build | `npm.cmd run build:web` | Pass, Vite static build |
+| Real HTTP smoke | `.venv` Python chạy `scripts/smoke.py`, thêm `--dev` để kiểm tra dev server | Pass cả dev và preview: Vite/assets → proxy → Backend, RAG liveness |
 | YAML cấu trúc | PyYAML đọc Compose/CI, kiểm tra service và loopback ports | Pass; không thay `docker compose config` |
 
-Các lần chạy sử dụng Python executable trong `.venv`. CI workflow được tạo nhưng chưa chạy trên GitHub; không coi local checks là bằng chứng remote CI đã pass.
+Kết quả cập nhật sau chuyển sang React + TypeScript + Vite và cấu trúc thư mục mới.
+Các lần chạy sử dụng Python executable trong `.venv`. Trạng thái commit/push theo lịch sử Git;
+kết quả remote CI chưa được xác minh, không coi local checks là bằng chứng remote CI đã pass.
+
+`npm ci` đã pass khi cài sạch bằng bản sao manifests/lockfile trong thư mục tạm được phép.
+Chạy ngay tại workspace đang có process giữ native DLL thì gặp Windows `EPERM`; đã khôi phục
+dependencies bằng `npm install`. Không tắt server của người dùng hoặc sửa Windows policy.
 
 ## 2. Python tests kiểm tra gì?
 
@@ -31,6 +37,9 @@ Các lần chạy sử dụng Python executable trong `.venv`. CI workflow đư�
 - Contracts có schema nhưng không tạo route business.
 - CORS/host allowlist, error envelope và safe 500.
 - Enabled probes chỉ ready khi toàn bộ probe pass; raw dependency errors bị che.
+- API tổng hợp mới thuộc BE, không xuất hiện ở RAG; snapshot không biến not-ready thành ready.
+- Request ID nhất quán giữa snapshot, readiness và response header; timestamp hợp lệ, no-store.
+- Tổng hợp khi probe lỗi vẫn che secret; infrastructure ready vẫn không bật nghiệp vụ.
 
 ### Scope/contracts
 
@@ -53,24 +62,33 @@ Các lần chạy sử dụng Python executable trong `.venv`. CI workflow đư�
 
 ## 3. FE tests kiểm tra gì?
 
-- Proxy báo unreachable/invalid response/HTTP error đúng, không lộ raw exception.
-- Chấp nhận readiness report hợp lệ ở HTTP 503 nhưng không coi infrastructure ready.
+- API client gọi endpoint cùng origin, từ chối response sai cấu trúc hoặc HTTP lỗi.
+- Request hỗ trợ hủy; fetch nhận signal có giới hạn timeout.
+- Rời trang hủy đúng request đang chạy, bao gồm request mới nhất sau khi bấm Kiểm tra lại.
+- Snapshot chứa readiness not-ready được hiển thị đúng, không coi infrastructure ready.
 - Dashboard render trạng thái đúng, refresh được và không có form upload/chat/login giả.
 - Backend offline không hiển thị infrastructure healthy.
-- Lỗi proxy có message an toàn.
+- Lỗi request có message an toàn.
 
 Đây là Vitest/jsdom/component tests, **không phải browser E2E Playwright**.
 
 ## 4. HTTP smoke thật
 
-`scripts/smoke.py` khởi chạy hai process Uvicorn và một process Next production server trên port tạm. Gửi request HTTP thật để kiểm tra:
+`scripts/smoke.py` khởi chạy hai process Uvicorn và một process Vite preview trên port tạm;
+thêm `--dev` để kiểm tra Vite dev server. Cả hai chế độ đã pass.
+Gửi request HTTP thật để kiểm tra static build và API (không thực thi JavaScript trong browser):
 
 - Backend và RAG live.
 - Hai API ready trả 503 khi checks tắt.
 - Backend business route chưa có trả 404.
 - Contract endpoint trả schema.
-- Next trả HTML và `/api/system` aggregate đúng backend.
+- Vite trả HTML, JS asset và SPA fallback cho đường dẫn con.
+- `/api/v1/system/status` qua Vite proxy tổng hợp đúng trạng thái từ BE.
 - Không giả `business_features_ready=true`.
+
+Đã kiểm tra thêm lockfile chỉ còn workspace `frontend`, không chứa Next.js;
+JS build không chứa `BACKEND_URL` hoặc backend origin mặc định. CI đã được cập nhật
+đường dẫn Compose và thêm bước HTTP smoke, nhưng chưa chạy remote cho thay đổi này.
 
 Script luôn dừng các process do chính nó tạo. Logs ở `.local/smoke-*.log`, không đưa vào Git.
 
@@ -102,4 +120,22 @@ Cần làm tiếp:
 
 Docker runtime/image startup/volume persistence; PostgreSQL integration; S3 credentials/bucket operations; Elasticsearch indexing/kNN; Redis/Celery job delivery; real browser accessibility/E2E; remote CI; vulnerability/license audit đầy đủ; production/load/fault/backup tests.
 
-Không có benchmark chất lượng RAG và không được suy ra production readiness từ 46/8 tests nền.
+Không có benchmark chất lượng RAG và không được suy ra production readiness từ 50/9 tests nền.
+
+## 8. Rà soát sau chuyển đổi thư mục
+
+| Phát hiện | Xử lý / trạng thái |
+|---|---|
+| `apps/web` vẫn xuất hiện trong workspace | Chỉ còn 365 file build/cache Next.js, 2 file dependencies cũ và 1 file TypeScript cache; không còn mã nguồn hoặc cấu hình local cần chuyển |
+| `src/doc_assistant` và `migrations` cũ còn tồn tại | Chỉ còn 14 file Python cache; không còn source |
+| Cleanup FE chỉ hủy request lần mở trang, chưa hủy request refresh khi unmount | Đã sửa cleanup dùng controller đang hoạt động; thêm 2 test cho request ban đầu và request refresh |
+| Cấu hình/lockfile/đường dẫn | Kiểm tra liên kết tài liệu đạt; workspace lock chỉ còn `frontend`, không chứa Next.js |
+| Audit npm runtime dependencies | `npm.cmd audit --omit=dev`: 0 vulnerabilities được báo; không thay audit bảo mật toàn hệ thống |
+
+Đã chuyển nguyên các thư mục cũ `apps/`, `src/`, `migrations/` vào
+`.local/legacy-stage1/20261129-234943/`, **không xóa dữ liệu**. Thư mục `.local/` được ignore;
+root hiện chỉ giữ cấu trúc mới. Không đụng `limits`, `.env`, hoặc dừng process của người dùng.
+
+Test hồi quy request refresh đã thất bại trước bản sửa và đạt sau bản sửa. Đã chạy lại
+Python tests, FE tests, lint/types, Vite build và HTTP smoke sau khi dọn thư mục.
+Vẫn còn deprecation warning Starlette/httpx; Docker integration và browser E2E chưa được kiểm chứng.

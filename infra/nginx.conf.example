@@ -1,0 +1,22 @@
+# Reference only; not runtime-tested. Stage 1 APIs are local-only and unauthenticated.
+# Copy frontend/dist contents to /srv/frontend before using this local static host.
+# Vite preview is a verification server, NOT a production server.
+server {
+    listen 127.0.0.1:8080;
+    server_name localhost;
+    root /srv/frontend;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options DENY always;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host 127.0.0.1;
+        proxy_set_header X-Request-ID $http_x_request_id;
+        proxy_read_timeout 15s;
+    }
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

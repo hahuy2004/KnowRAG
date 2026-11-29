@@ -8,7 +8,7 @@
 | FastAPI / Uvicorn | 0.165.0 / 0.55.0 |
 | SQLAlchemy / Alembic / asyncpg | 2.0.46 / 1.20.1 / 0.32.0 |
 | Settings / HTTP / Redis client | pydantic-settings 2.16.3 / httpx 0.29.0 / redis 8.2.0 |
-| Next.js / React | 16.4.6 / 19.3.1 |
+| Vite / React | 8.4.0 / 19.3.1 |
 | TypeScript / Tailwind | 5.9.3 / 4.3.5 |
 | Node | engines >=22.13; CI cấu hình Node 24, local đã chạy Node 26.13 |
 | Python lock | `uv.lock`, uv 0.13.10 khi bootstrap/CI |
@@ -32,10 +32,10 @@ Storage dùng distribution cộng đồng tương thích MinIO, không phải kh
 ## 3. License/supply-chain review sơ bộ
 
 - Python/web dependencies và container images có giấy phép riêng; cần xem license của đúng artifact/version, không chỉ project name.
-- SQLAlchemy/Alembic/FastAPI/Next/React có nguồn mở nhưng vẫn cần giữ notices/phụ thuộc transitive phù hợp.
+- SQLAlchemy/Alembic/FastAPI/Vite/React có nguồn mở nhưng vẫn cần giữ notices/phụ thuộc transitive phù hợp.
 - MinIO-compatible distribution dùng AGPL; Elasticsearch có điều kiện license/distribution riêng. Chưa có pháp chế phê duyệt.
 - `npm install` tại thời điểm chạy báo 0 vulnerabilities trong audit; đây không phải chứng nhận an toàn hoặc audit toàn hệ thống.
-- Có warning deprecated ở dependency ESLint gián tiếp khi cài; lint/build hiện pass. Theo dõi nâng cấp có kiểm soát.
+- Đã bỏ dependencies dành riêng cho Next.js; ESLint dùng cấu hình React hooks + TypeScript.
 - Lockfiles có integrity/hash; action tags/image tags vẫn cần review/pin chặt hơn trước production.
 - Chưa tạo LICENSE cho code sản phẩm: chủ sở hữu cần chọn chính sách phân phối, không tự cấp license thay.
 
@@ -64,4 +64,7 @@ Song song hoàn thiện các test hạ tầng còn pending. Không tự ingest c
 
 ## 6. Những việc chưa làm trong lần này
 
-Không cài Docker Desktop/Engine, không chỉnh BIOS/WSL/Windows policy, không tải model/GPU, không tạo credential thật, không push repository, không chạy remote CI hoặc deploy.
+Lần chuyển FE/cấu trúc thư mục này không cài Docker Desktop/Engine, không chỉnh BIOS/WSL/Windows
+policy, không tải model/GPU, không tạo credential thật hoặc deploy. Trạng thái commit/push
+theo lịch sử Git của repository.
+Stage 0/1 trước đó đã được push; kết quả remote CI không được xác minh trong lần này.

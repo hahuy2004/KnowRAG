@@ -3,9 +3,9 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
-from doc_assistant.backend.main import create_app as backend_app
-from doc_assistant.common.config import Settings
-from doc_assistant.rag.main import create_app as rag_app
+from backend.main import create_app as backend_app
+from rag.main import create_app as rag_app
+from shared.common.config import Settings
 
 pytestmark = [
     pytest.mark.integration,

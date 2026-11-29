@@ -4,7 +4,7 @@ Bộ khung **stage 1**, dành cho phát triển local. Sản phẩm chưa chốt
 
 ## Đã có gì?
 
-- **FE:** dashboard tiếng Việt, responsive, đọc trạng thái backend thật và kiểm tra lại thủ công.
+- **FE:** React + TypeScript + Vite, dashboard tiếng Việt responsive, đọc trạng thái backend thật và kiểm tra lại thủ công.
 - **BE:** FastAPI app factory, liveness/readiness, system info, JSON Schema contracts, typed errors và request ID.
 - **RAG API:** service riêng, diagnostics và readiness search/Redis/storage; chưa có pipeline RAG.
 - **DB:** SQLAlchemy và migration nền `system_metadata`; chưa có bảng user/notebook/source/chat.
@@ -27,11 +27,11 @@ npm.cmd ci
 Mở ba terminal tại thư mục gốc:
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn doc_assistant.backend.main:create_app --factory --host 127.0.0.1 --port 8000 --reload --loop asyncio --no-access-log
+.\.venv\Scripts\python.exe -m uvicorn backend.main:create_app --factory --host 127.0.0.1 --port 8000 --reload --loop asyncio --no-access-log
 ```
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn doc_assistant.rag.main:create_app --factory --host 127.0.0.1 --port 8001 --reload --loop asyncio --no-access-log
+.\.venv\Scripts\python.exe -m uvicorn rag.main:create_app --factory --host 127.0.0.1 --port 8001 --reload --loop asyncio --no-access-log
 ```
 
 ```powershell
@@ -51,17 +51,23 @@ Không cần Docker để xem UI/liveness/contracts. `/health/ready` trả **503
 ## Cấu trúc
 
 ```text
-apps/web/                     Next.js, dashboard và server-side proxy
-src/doc_assistant/backend/    Application API
-src/doc_assistant/rag/        RAG API skeleton
-src/doc_assistant/common/     Settings, health, logs, DB, HTTP app
-src/doc_assistant/contracts.py
-migrations/                  Alembic migration nền
-tests/                       Python unit/ASGI/migration/integration opt-in
-scripts/                     Dev/check PowerShell và HTTP smoke test
-compose.yaml                 Hạ tầng local, không có app container
-docs/stage1/                 Báo cáo, hướng dẫn, API, kiểm thử và giới hạn
+frontend/       React + TypeScript + Vite, dashboard và API client
+backend/        FastAPI nghiệp vụ, API tổng hợp trạng thái cho FE
+rag/            FastAPI RAG skeleton, chưa xử lý tài liệu/model
+shared/         Python contracts, settings, health, logs và DB dùng chung
+infra/          Compose, migrations và ví dụ reverse proxy
+tests/          Python unit/ASGI/migration/integration opt-in
+scripts/        Dev/check PowerShell và HTTP smoke test
+docs/           Tài liệu stage 0 và stage 1
 ```
+
+FE gọi `GET /api/v1/system/status` trên BE qua Vite dev proxy. Không còn API server trong FE.
+Khi build, static files nằm ở `frontend/dist/`; dùng `npm.cmd run preview:web` để kiểm tra local,
+không dùng preview làm production server. Khi host static cần reverse proxy `/api` riêng;
+xem [kiến trúc/API](docs/stage1/02_architecture_and_api.md).
+
+**Sau khi cập nhật từ cấu trúc cũ:** dừng các server cũ bằng Ctrl+C, chạy lại `uv sync` và
+`npm.cmd ci` theo hướng dẫn trên rồi dùng các lệnh mới. Không cần tạo lại `.venv` nếu đã có.
 
 ## Tài liệu
 

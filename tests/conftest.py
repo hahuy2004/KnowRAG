@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from doc_assistant.common.config import Settings
+from shared.common.config import Settings
 
 
 @pytest.fixture

@@ -28,7 +28,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/doc_assistant"]
+packages = ["backend", "rag", "shared"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -46,7 +46,7 @@ ignore = ["E501"]
 
 [tool.mypy]
 python_version = "3.12"
-files = ["src/doc_assistant"]
+files = ["backend", "rag", "shared"]
 strict = true
 plugins = ["pydantic.mypy"]
 

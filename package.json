@@ -2,11 +2,12 @@
   "name": "document-assistant-workspace",
   "version": "0.1.0",
   "private": true,
-  "workspaces": ["apps/web"],
+  "workspaces": ["frontend"],
   "engines": {"node": ">=22.13.0"},
   "scripts": {
     "dev:web": "npm run dev --workspace @document-assistant/web",
     "build:web": "npm run build --workspace @document-assistant/web",
+    "preview:web": "npm run preview --workspace @document-assistant/web",
     "lint:web": "npm run lint --workspace @document-assistant/web",
     "typecheck:web": "npm run typecheck --workspace @document-assistant/web",
     "test:web": "npm run test --workspace @document-assistant/web"

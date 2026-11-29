@@ -4,6 +4,7 @@ Run after installing Python/npm dependencies and building the web application.
 Does not contact Docker, models or a document corpus. Always stops its own servers.
 """
 
+import argparse
 import json
 import os
 import shutil
@@ -48,14 +49,19 @@ def wait_for(url: str, process: subprocess.Popen[bytes]) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dev", action="store_true", help="Check Vite dev instead of built preview")
+    args = parser.parse_args()
     node = shutil.which("node")
     if node is None:
         raise RuntimeError("Node.js is required")
-    next_cli = ROOT / "node_modules/next/dist/bin/next"
-    if not next_cli.is_file():
-        next_cli = ROOT / "apps/web/node_modules/next/dist/bin/next"
-    if not next_cli.is_file() or not (ROOT / "apps/web/.next/BUILD_ID").is_file():
-        raise RuntimeError("Run npm install and npm run build:web first")
+    vite_cli = ROOT / "node_modules/vite/bin/vite.js"
+    if not vite_cli.is_file():
+        vite_cli = ROOT / "frontend/node_modules/vite/bin/vite.js"
+    if not vite_cli.is_file() or (
+        not args.dev and not (ROOT / "frontend/dist/index.html").is_file()
+    ):
+        raise RuntimeError("Run npm ci and npm run build:web first")
 
     backend_port, rag_port, web_port = free_port(), free_port(), free_port()
     backend = f"http://127.0.0.1:{backend_port}"
@@ -71,18 +77,20 @@ def main() -> None:
         "DA_STORAGE_ENABLED": "false",
         "DA_RAG_ENABLED": "false",
         "BACKEND_URL": backend,
-        "NEXT_TELEMETRY_DISABLED": "1",
     }
     commands = [
         [
-            sys.executable, "-m", "uvicorn", "doc_assistant.backend.main:create_app", "--factory",
+            sys.executable, "-m", "uvicorn", "backend.main:create_app", "--factory",
             "--host", "127.0.0.1", "--port", str(backend_port), "--loop", "asyncio", "--no-access-log",
         ],
         [
-            sys.executable, "-m", "uvicorn", "doc_assistant.rag.main:create_app", "--factory",
+            sys.executable, "-m", "uvicorn", "rag.main:create_app", "--factory",
             "--host", "127.0.0.1", "--port", str(rag_port), "--loop", "asyncio", "--no-access-log",
         ],
-        [node, str(next_cli), "start", "apps/web", "--hostname", "127.0.0.1", "--port", str(web_port)],
+        [
+            node, str(vite_cli), *([] if args.dev else ["preview"]), "frontend",
+            "--host", "127.0.0.1", "--port", str(web_port),
+        ],
     ]
     (ROOT / ".local").mkdir(exist_ok=True)
     processes = []
@@ -103,8 +111,13 @@ def main() -> None:
         assert request(rag + "/health/ready")[0] == 503
         assert request(backend + "/api/v1/notebooks", "POST")[0] == 404
         assert b"AuthorizedScope" in request(backend + "/api/v1/system/contracts")[1]
-        assert b"Foundation only" in request(web)[1]
-        status, data = request(web + "/api/system")
+        html = request(web)[1]
+        assert b'<div id="root"></div>' in html
+        assert (b"/src/main.tsx" if args.dev else b"/assets/") in html
+        asset_path = "/src/main.tsx" if args.dev else html.decode().split('src="')[1].split('"')[0]
+        assert request(web + asset_path)[0] == 200
+        assert request(web + "/nested-spa-route")[0] == 200
+        status, data = request(web + "/api/v1/system/status")
         snapshot = json.loads(data)
         assert status == 200
         assert snapshot["live"]["available"] is True
@@ -114,7 +127,8 @@ def main() -> None:
         assert all(item["status"] == "not_configured" for item in snapshot["ready"]["data"]["checks"])
         print(json.dumps({
             "result": "passed",
-            "scope": "real local HTTP: web -> proxy -> backend; RAG liveness; no external infra",
+            "scope": "real local HTTP: Vite -> proxy -> backend; RAG liveness; no external infra",
+            "frontend_mode": "dev" if args.dev else "built_preview",
             "business_features_implemented": False,
             "docker_integration_tested": False,
         }))
