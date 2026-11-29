@@ -5,6 +5,7 @@
 **Phiên bản bộ tài liệu:** 0.2 — bản nháp để review  
 **Trạng thái giai đoạn:** `DRAFT — CHƯA NGHIỆM THU`
 
+**Cập nhật 29/11/2026:** người dùng đã yêu cầu và đã có code foundation ở [stage 1](../stage1/README.md). Những mô tả “chưa build code” bên dưới nói về phạm vi/bàn giao stage 0, không phủ nhận code stage 1 hiện có. Các phê duyệt dữ liệu/nghiệp vụ vẫn cần hoàn thiện.
 
 ## 1. Giai đoạn 0 có build code chưa?
 

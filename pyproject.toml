@@ -1,0 +1,54 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "document-assistant-foundation"
+version = "0.1.0"
+description = "Stage 1 foundation for a document AI product"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "fastapi==0.165.0",
+  "uvicorn[standard]==0.55.0",
+  "pydantic-settings==2.16.3",
+  "sqlalchemy[asyncio]==2.0.46",
+  "alembic==1.20.1",
+  "asyncpg==0.32.0",
+  "httpx==0.29.0",
+  "redis==8.2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "aiosqlite==0.22.1",
+  "pytest==9.2.0",
+  "pytest-asyncio==1.5.0",
+  "ruff==0.17.6",
+  "mypy==2.4.1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/doc_assistant"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["integration: requires explicitly configured external services"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src/doc_assistant"]
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.uv]
+required-version = ">=0.9"
