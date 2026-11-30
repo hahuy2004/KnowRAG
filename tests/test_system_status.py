@@ -16,7 +16,7 @@ def test_dashboard_reports_disabled_dependencies_without_faking_readiness(settin
     assert response.status_code == 200
     assert standalone.status_code == 503
     assert body["live"]["data"]["status"] == "alive"
-    assert body["info"]["data"]["authentication_implemented"] is False
+    assert body["info"]["data"]["authentication_implemented"] is True
     assert body["ready"]["data"]["status"] == "not_ready"
     assert body["ready"]["data"]["business_features_ready"] is False
     assert all(c["status"] == "not_configured" for c in body["ready"]["data"]["checks"])

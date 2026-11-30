@@ -1,5 +1,9 @@
 # Hướng dẫn chạy stage 1 trên máy local
 
+> Hướng dẫn lịch sử của stage 1. Code hiện tại có tài khoản/notebook và cần setup DB theo
+> [hướng dẫn stage 2](../stage2/01_local_setup.md); web root nay là ứng dụng login/notebook,
+> trang diagnostics chuyển sang `/system`.
+
 ## 1. Yêu cầu
 
 - Python 3.12 được khuyến nghị; project hỗ trợ 3.12–3.13.

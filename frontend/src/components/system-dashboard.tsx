@@ -87,8 +87,8 @@ export function SystemDashboard() {
           <a className="nav-item" href="#scope">◇ <span>Phạm vi triển khai</span></a>
         </nav>
         <div className="sidebar-note">
-          <span className="eyebrow">STAGE 01</span>
-          <h3>Dựng nền, chưa có chatbot.</h3>
+          <span className="eyebrow">STAGE 02</span>
+          <h3>Tài khoản và notebook cá nhân.</h3>
           <p>Giao diện này kiểm tra các kết nối thật. Không hiển thị dữ liệu tài liệu hoặc câu trả lời giả.</p>
         </div>
         <div className="sidebar-footer">Local development <span className="dot" /></div>
@@ -97,7 +97,7 @@ export function SystemDashboard() {
       <main id="overview">
         <header className="topbar">
           <span>Workspace <span className="separator">/</span> Nền tảng phát triển</span>
-          <span className="badge neutral">Giai đoạn 1 · v0.1.0</span>
+          <span className="badge neutral">Giai đoạn 2 · v0.1.0</span>
         </header>
         <section className="hero">
           <div>
@@ -166,22 +166,23 @@ export function SystemDashboard() {
         </div>
 
         <section id="scope" className="panel scope-panel">
-          <div className="panel-header"><div><span className="eyebrow">IMPLEMENTATION SCOPE</span><h2>Đã dựng nền. Chưa triển khai nghiệp vụ.</h2></div></div>
+          <div className="panel-header"><div><span className="eyebrow">IMPLEMENTATION SCOPE</span><h2>Đã có tài khoản và notebook. Chưa có xử lý tài liệu.</h2></div></div>
           <div className="scope-columns">
-            <div><h3 className="implemented-heading">Đã code ở stage 1</h3><ul className="scope-list">
+            <div><h3 className="implemented-heading">Đã code ở stage 1–2</h3><ul className="scope-list">
+              <li>Đăng nhập, quản lý phiên và notebook cá nhân</li>
               <li>Giao diện trạng thái và nút kiểm tra kết nối</li><li>Backend / RAG API skeleton và health checks</li>
               <li>Contracts, typed errors và request ID</li><li>Migration nền, Compose và khung kiểm thử</li>
             </ul></div>
             <div><h3>Các giai đoạn tiếp theo</h3>
               {snapshot?.info.available ? <ul className="future-features">
                 {snapshot.info.data.features.map(feature => <li key={feature.id}>
-                  <span>{featureNames[feature.id] ?? feature.id}</span><span>Giai đoạn {feature.planned_stage}</span>
+                  <span>{featureNames[feature.id] ?? feature.id}</span><span>{feature.status === "implemented" ? "Đã code" : `Giai đoạn ${feature.planned_stage}`}</span>
                 </li>)}
-              </ul> : <p className="muted">Đăng nhập, notebook, upload, search, chat và citation chưa được triển khai. Danh sách từ API sẽ xuất hiện khi backend kết nối được.</p>}
+              </ul> : <p className="muted">Chưa lấy được danh sách chức năng từ Backend. Upload, search, chat và citation vẫn chưa được triển khai.</p>}
             </div>
           </div>
         </section>
-        <footer className="page-footer"><span>Stage 1 · Foundation only · Không dùng cho production</span>
+        <footer className="page-footer"><span>Stage 2 · Accounts & notebooks · Không dùng cho production</span>
           {snapshot && <code title="Request ID">Request: {snapshot.request_id}</code>}
         </footer>
       </main>

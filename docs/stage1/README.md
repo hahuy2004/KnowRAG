@@ -1,5 +1,8 @@
 # Stage 1 — Bộ khung đã triển khai
 
+> Hồ sơ này giữ snapshot stage 1. Code hiện tại đã có [stage 2](../stage2/README.md);
+> dùng [hướng dẫn stage 2](../stage2/01_local_setup.md) để chạy auth/notebook và migration mới.
+
 **Ngày:** 29/11/2026 · **Phiên bản code/contract:** 0.1.0  
 **Phạm vi:** local development, dữ liệu synthetic; chưa phải sản phẩm RAG hoàn chỉnh.
 

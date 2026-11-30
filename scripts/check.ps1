@@ -13,6 +13,10 @@ try {
         & npm.cmd run $task
         if ($LASTEXITCODE -ne 0) { throw "$task failed" }
     }
+    & $python scripts/smoke.py
+    if ($LASTEXITCODE -ne 0) { throw "Foundation HTTP smoke failed" }
+    & $python scripts/smoke_stage2.py
+    if ($LASTEXITCODE -ne 0) { throw "Stage 2 HTTP smoke failed" }
 } finally {
     Pop-Location
 }

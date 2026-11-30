@@ -1,0 +1,62 @@
+# Cấu trúc backend
+
+Backend FastAPI phục vụ đăng nhập, phiên, quản lý tài khoản, notebook cá nhân và diagnostics.
+Code chia theo **nghiệp vụ**, không gom mọi router/schema vào một file lớn.
+
+```text
+backend/
+├── main.py                 # App factory, ghép router và lifecycle
+├── cli.py                  # Bootstrap admin và bảo trì phiên
+├── auth/
+│   ├── router.py           # HTTP login/me/refresh/logout/sessions
+│   ├── schemas.py          # LoginInput, AuthRead
+│   └── service.py          # Login limiter, tạo/rotate/revoke phiên
+├── users/
+│   ├── router.py           # API quản lý tài khoản, yêu cầu Admin
+│   ├── schemas.py          # UserCreate/Read/Status/Page
+│   └── service.py          # Tạo user, khóa/mở khóa, thu hồi phiên
+├── notebooks/
+│   ├── router.py           # HTTP CRUD, tìm kiếm, phân trang
+│   ├── schemas.py          # NotebookInput/Read/Page
+│   └── service.py          # Truy vấn owner-only, mutation và row locks
+├── system/
+│   └── router.py           # Snapshot chẩn đoán; dùng shared health probes
+├── core/
+│   ├── dependencies.py     # Identity, Current, Admin; xác thực và role guard
+│   ├── schemas.py          # Input nghiêm ngặt và credentials primitives
+│   └── security.py         # Hash mật khẩu/token, cookie, CSRF/Origin, thời gian
+└── db/
+    ├── models.py           # Users, sessions, refresh tokens, buckets, notebooks
+    └── session.py          # Lifecycle engine/session, dependency DB và lỗi 503
+```
+
+Các thư mục Python có `__init__.py`; không re-export module cũ để che import chưa cập nhật.
+
+## Trách nhiệm và quy tắc mở rộng
+
+| Phần | Công dụng | Phần chưa triển khai / lưu ý |
+|---|---|---|
+| `router.py` | Nhận HTTP input, khai báo quyền/query/response, gọi service, đặt/xóa cookie | Không đặt SQL hoặc transaction nghiệp vụ trong router |
+| `schemas.py` | Kiểm tra input và mô tả output API của từng nhóm | Không khai báo ORM model hoặc session trong schema |
+| `service.py` | Logic nghiệp vụ, SQL, transaction và khóa dữ liệu | Chưa tách repository; code hiện nhỏ, chưa cần thêm lớp chuyển tiếp |
+| `core/` | Security và dependencies dùng chung nội bộ BE | Service auth vẫn nhận `Request` để kiểm tra cookie/CSRF và lấy app settings; chưa phải domain độc lập framework |
+| `db/` | Models và vòng đời kết nối | Models còn chung một file nhỏ; tách tiếp khi có thêm nghiệp vụ, không tạo schema khi startup |
+| `shared/` ở root | Settings, Base/engine, contracts, probes và hạ tầng chung BE/RAG | Không chuyển logic tài khoản/notebook sang shared; shared không import backend |
+
+- Thêm nghiệp vụ mới bằng module riêng; chỉ tạo file khi có trách nhiệm thật, không tạo
+  `service.py`/`repository.py` trống cho đủ khuôn.
+- Giữ `Admin` dependency trên **mọi** endpoint quản lý tài khoản. Notebook luôn kiểm tra
+  owner ở service, không chỉ ẩn nút trên FE; admin không có bypass.
+- Service sở hữu commit/rollback và thứ tự khóa như trước. Không chuyển commit sang router.
+- Alembic import `backend.db.models` để đăng ký bảng vào `shared.common.db.Base.metadata`.
+  Khi tách models tiếp, cập nhật nơi đăng ký này, không tạo một Base thứ hai.
+- `backend/main.py` và `python -m backend.cli` giữ nguyên để các lệnh dev không thay đổi.
+- Khi đổi import, sửa cả tests, scripts, subprocess seed và migration environment.
+
+## Phạm vi refactor
+
+Chỉ tổ chức lại Python backend; không đổi URL/payload API, role, quyền notebook, cookie,
+thời hạn phiên, schema DB hoặc migration history. Không reset DB, volume hay tài khoản.
+OpenAPI trước/sau được so sánh; kiểm thử nghiệp vụ và migration dùng DB synthetic riêng.
+
+Hướng dẫn chạy: [stage 2 local setup](../docs/stage2/01_local_setup.md).

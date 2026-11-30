@@ -49,22 +49,25 @@ def test_info_is_explicit_and_secret_free(factory, settings_factory):
     with TestClient(factory(settings)) as client:
         response = client.get("/api/v1/system/info")
     assert response.status_code == 200
-    assert response.json()["authentication_implemented"] is False
-    assert all(feature["status"] == "not_implemented" for feature in response.json()["features"])
+    backend = response.json()["service"] == "backend"
+    assert response.json()["authentication_implemented"] is backend
+    implemented = {f["id"] for f in response.json()["features"] if f["status"] == "implemented"}
+    assert implemented == ({"authentication", "notebooks"} if backend else set())
     assert "DO_NOT_EXPOSE" not in response.text
     assert "secret-dsn" not in response.text
     assert "database_url" not in response.text
 
 
-def test_contract_schema_does_not_create_business_routes(settings_factory):
+def test_contract_schema_distinguishes_account_routes_from_deferred_rag_routes(settings_factory):
     with TestClient(backend_app(settings_factory())) as client:
         schemas = client.get("/api/v1/system/contracts").json()
         openapi = client.get("/openapi.json").json()
         response = client.post("/api/v1/notebooks", json={"title": "synthetic"})
     assert "AuthorizedScope" in schemas["schemas"]
-    assert schemas["implemented_business_endpoints"] is False
-    assert response.status_code == 404
-    assert not any("chat" in path or "notebook" in path for path in openapi["paths"])
+    assert schemas["implemented_business_endpoints"] is True
+    assert response.status_code == 503  # Database disabled; never fake a working notebook API.
+    assert "/api/v1/notebooks" in openapi["paths"]
+    assert not any("chat" in path or "upload" in path for path in openapi["paths"])
     assert response.json()["error"]["request_id"] == response.headers["X-Request-ID"]
 
 

@@ -11,7 +11,7 @@ class Settings(BaseSettings):
         env_prefix="DA_", env_file=".env", extra="ignore", hide_input_in_errors=True
     )
 
-    # Stage 1 has no authentication: intentionally refuse production configuration.
+    # Local development only; production still requires a separate security/deployment review.
     environment: Literal["development", "test"] = "development"
     host: str = "127.0.0.1"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     search_enabled: bool = False
     storage_enabled: bool = False
     rag_enabled: bool = False
+    access_ttl_seconds: int = Field(default=900, ge=60, le=3600)
+    session_ttl_seconds: int = Field(default=604800, ge=3600, le=604800)
+    cookie_secure: bool = False  # Only for loopback HTTP; enable when testing local HTTPS.
 
     @field_validator("search_url", "storage_url", "rag_url")
     @classmethod

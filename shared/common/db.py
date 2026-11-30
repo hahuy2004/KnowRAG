@@ -1,6 +1,8 @@
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import JSON, DateTime, String, func
+from sqlalchemy import JSON, DateTime, String, event, func
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -10,7 +12,7 @@ class Base(DeclarativeBase):
 
 
 class SystemMetadata(Base):
-    """Only foundation metadata; no account, notebook, source or chat tables yet."""
+    """Foundation metadata; business models are registered by backend.db.models."""
 
     __tablename__ = "system_metadata"
 
@@ -21,5 +23,22 @@ class SystemMetadata(Base):
     )
 
 
-def make_engine(url: str) -> AsyncEngine:
-    return create_async_engine(url, pool_pre_ping=True)
+def make_engine(url: str, timeout_seconds: float = 5) -> AsyncEngine:
+    parsed = make_url(url)
+    options: dict[str, Any] = {"pool_pre_ping": True}
+    if parsed.drivername == "postgresql+asyncpg":
+        options.update(pool_timeout=timeout_seconds, connect_args={
+            "timeout": timeout_seconds, "command_timeout": timeout_seconds,
+        })
+    elif parsed.drivername == "sqlite+aiosqlite":
+        options["connect_args"] = {"timeout": timeout_seconds}
+        if parsed.database not in {None, "", ":memory:"}:
+            options["pool_timeout"] = timeout_seconds
+    engine = create_async_engine(url, **options)
+    if engine.dialect.name == "sqlite":
+        @event.listens_for(engine.sync_engine, "connect")
+        def foreign_keys(connection: Any, _record: Any) -> None:
+            cursor = connection.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.close()
+    return engine

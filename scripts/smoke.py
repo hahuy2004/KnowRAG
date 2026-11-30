@@ -48,6 +48,25 @@ def wait_for(url: str, process: subprocess.Popen[bytes]) -> None:
     raise TimeoutError("Smoke server did not become live within 30 seconds")
 
 
+def stop_process(process: subprocess.Popen[bytes]) -> None:
+    if process.poll() is not None:
+        return
+    if os.name == "nt":
+        # .venv's Windows python launcher may have its own Python child.
+        # Stop only this smoke-owned PID and its descendants, not all Python/Node processes.
+        subprocess.run(
+            ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+        )
+    else:
+        process.terminate()
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait(timeout=5)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dev", action="store_true", help="Check Vite dev instead of built preview")
@@ -81,11 +100,11 @@ def main() -> None:
     commands = [
         [
             sys.executable, "-m", "uvicorn", "backend.main:create_app", "--factory",
-            "--host", "127.0.0.1", "--port", str(backend_port), "--loop", "asyncio", "--no-access-log",
+            "--host", "127.0.0.1", "--port", str(backend_port), "--loop", "asyncio", "--no-access-log", "--no-proxy-headers",
         ],
         [
             sys.executable, "-m", "uvicorn", "rag.main:create_app", "--factory",
-            "--host", "127.0.0.1", "--port", str(rag_port), "--loop", "asyncio", "--no-access-log",
+            "--host", "127.0.0.1", "--port", str(rag_port), "--loop", "asyncio", "--no-access-log", "--no-proxy-headers",
         ],
         [
             node, str(vite_cli), *([] if args.dev else ["preview"]), "frontend",
@@ -109,7 +128,7 @@ def main() -> None:
         assert json.loads(request(rag + "/health/live")[1])["service"] == "rag"
         assert request(backend + "/health/ready")[0] == 503
         assert request(rag + "/health/ready")[0] == 503
-        assert request(backend + "/api/v1/notebooks", "POST")[0] == 404
+        assert request(backend + "/api/v1/notebooks", "POST")[0] == 503
         assert b"AuthorizedScope" in request(backend + "/api/v1/system/contracts")[1]
         html = request(web)[1]
         assert b'<div id="root"></div>' in html
@@ -121,7 +140,7 @@ def main() -> None:
         snapshot = json.loads(data)
         assert status == 200
         assert snapshot["live"]["available"] is True
-        assert snapshot["info"]["data"]["implementation"] == "foundation_only"
+        assert snapshot["info"]["data"]["implementation"] == "accounts_notebooks"
         assert snapshot["ready"]["data"]["status"] == "not_ready"
         assert snapshot["ready"]["data"]["business_features_ready"] is False
         assert all(item["status"] == "not_configured" for item in snapshot["ready"]["data"]["checks"])
@@ -129,18 +148,13 @@ def main() -> None:
             "result": "passed",
             "scope": "real local HTTP: Vite -> proxy -> backend; RAG liveness; no external infra",
             "frontend_mode": "dev" if args.dev else "built_preview",
-            "business_features_implemented": False,
+            "implemented_features": ["authentication", "personal_notebooks"],
+            "rag_pipeline_implemented": False,
             "docker_integration_tested": False,
         }))
     finally:
         for process in reversed(processes):
-            if process.poll() is None:
-                process.terminate()
-                try:
-                    process.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait(timeout=5)
+            stop_process(process)
         for log in logs:
             log.close()
 

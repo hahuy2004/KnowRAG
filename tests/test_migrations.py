@@ -34,11 +34,17 @@ def test_migration_upgrade_downgrade_and_upgrade(tmp_path, monkeypatch):
             await engine.dispose()
 
     try:
+        command.upgrade(config, "0001_foundation")
+        assert "users" not in asyncio.run(snapshot())[0]
         command.upgrade(config, "head")
         tables, rows = asyncio.run(snapshot())
         assert "system_metadata" in tables
         assert rows == ["foundation"]
-        assert "users" not in tables and "notebooks" not in tables
+        assert {"users", "notebooks", "auth_sessions", "refresh_tokens", "login_buckets"} <= set(tables)
+        command.downgrade(config, "0001_foundation")
+        assert "users" not in asyncio.run(snapshot())[0]
+        assert asyncio.run(snapshot())[1] == ["foundation"]
+        command.upgrade(config, "head")
         command.downgrade(config, "base")
         assert "system_metadata" not in asyncio.run(snapshot())[0]
         command.upgrade(config, "head")

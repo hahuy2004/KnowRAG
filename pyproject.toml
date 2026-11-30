@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "document-assistant-foundation"
 version = "0.1.0"
-description = "Stage 1 foundation for a document AI product"
+description = "Document AI foundation, accounts and personal notebooks"
 requires-python = ">=3.12,<3.14"
 dependencies = [
   "fastapi==0.165.0",
@@ -16,6 +16,7 @@ dependencies = [
   "asyncpg==0.32.0",
   "httpx==0.29.0",
   "redis==8.2.0",
+  "argon2-cffi==25.1.0",
 ]
 
 [project.optional-dependencies]

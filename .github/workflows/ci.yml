@@ -1,4 +1,4 @@
-name: Foundation checks
+name: Stage 2 checks
 
 on:
   push:
@@ -45,6 +45,13 @@ jobs:
           python -m pip install uv==0.13.10
           uv sync --extra dev --locked
       - run: uv run --locked python scripts/smoke.py
+      - run: uv run --locked python scripts/smoke_stage2.py
+      - name: Install browser for stage 2 E2E
+        run: npm exec --workspace @document-assistant/web -- playwright install --with-deps chromium
+      - run: uv run --locked python scripts/smoke_stage2.py --browser
+      - name: Pull isolated PostgreSQL test image
+        run: docker pull postgres:17.7-alpine
+      - run: uv run --locked python scripts/smoke_stage2.py --postgres --regression --workers 2 --browser
 
   compose-config:
     runs-on: ubuntu-latest

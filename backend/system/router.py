@@ -22,7 +22,7 @@ async def system_status(request: Request) -> dict[str, Any]:
         # This handler executing confirms backend HTTP liveness; no HTTP self-probe needed.
         "live": {
             "available": True,
-            "data": {"service": "backend", "status": "alive", "stage": 1, "version": __version__},
+            "data": {"service": "backend", "status": "alive", "stage": 2, "version": __version__},
         },
         "info": {"available": True, "data": system_information("backend", settings)},
         "ready": {"available": True, "data": report.model_dump(mode="json")},
