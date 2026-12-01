@@ -140,7 +140,7 @@ def main() -> None:
         snapshot = json.loads(data)
         assert status == 200
         assert snapshot["live"]["available"] is True
-        assert snapshot["info"]["data"]["implementation"] == "accounts_notebooks"
+        assert snapshot["info"]["data"]["implementation"] == "document_ingestion"
         assert snapshot["ready"]["data"]["status"] == "not_ready"
         assert snapshot["ready"]["data"]["business_features_ready"] is False
         assert all(item["status"] == "not_configured" for item in snapshot["ready"]["data"]["checks"])

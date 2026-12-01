@@ -19,6 +19,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         async_sessionmaker(engine, expire_on_commit=False) if engine else None
     )
     application.state.password_slots = Semaphore(2)
+    application.state.upload_slots = Semaphore(2)
     try:
         yield
     finally:

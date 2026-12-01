@@ -34,6 +34,21 @@ class Settings(BaseSettings):
     access_ttl_seconds: int = Field(default=900, ge=60, le=3600)
     session_ttl_seconds: int = Field(default=604800, ge=3600, le=604800)
     cookie_secure: bool = False  # Only for loopback HTTP; enable when testing local HTTPS.
+    ingestion_enabled: bool = False
+    storage_access_key: SecretStr = SecretStr("")
+    storage_secret_key: SecretStr = SecretStr("")
+    storage_bucket: str = Field(default="knowrag-documents", pattern=r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
+    upload_file_bytes: int = Field(default=30 * 1024 * 1024, ge=1024, le=30 * 1024 * 1024)
+    upload_request_bytes: int = Field(default=100 * 1024 * 1024, ge=1024, le=100 * 1024 * 1024)
+    upload_max_files: int = Field(default=5, ge=1, le=5)
+    notebook_storage_bytes: int = Field(default=200 * 1024 * 1024, ge=1024)
+    notebook_max_sources: int = Field(default=200, ge=1, le=1000)
+    notebook_pending_jobs: int = Field(default=50, ge=1, le=100)
+    parser_timeout_seconds: int = Field(default=60, ge=5, le=90)
+    parser_max_pages: int = Field(default=500, ge=1, le=1000)
+    parser_max_text_chars: int = Field(default=2_000_000, ge=1000, le=5_000_000)
+    artifact_max_bytes: int = Field(default=16 * 1024 * 1024, ge=1024, le=32 * 1024 * 1024)
+    chunk_tokens: int = Field(default=400, ge=32, le=800)
 
     @field_validator("search_url", "storage_url", "rag_url")
     @classmethod

@@ -154,7 +154,7 @@ async def readiness(
     )
     return ReadinessReport(
         service=service,
-        stage=2 if service == "backend" else 1,
+        stage=3 if service == "backend" else 1,
         status="ready" if all(check.status == "ok" for check in checks) else "not_ready",
         request_id=request_id_context.get(),
         checks=list(checks),

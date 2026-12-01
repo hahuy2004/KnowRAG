@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, errorMessage, noContent } from "@/lib/http";
 import { notebookSchema, type Notebook } from "@/lib/workspace-contracts";
+import { SourceManager } from "@/components/source-manager";
 
 export function NotebookDetailPage() {
   const { notebookId } = useParams();
@@ -54,8 +55,8 @@ export function NotebookDetailPage() {
         <h2 id="delete-title">Xóa notebook này?</h2><p>Notebook sẽ bị xóa khỏi database. Thao tác không có chức năng hoàn tác.</p>
         <div className="toolbar"><button className="danger-button" disabled={busy} onClick={() => void remove()}>Xác nhận xóa</button>
           <button className="refresh-button" disabled={busy} onClick={() => setConfirmDelete(false)}>Hủy</button></div></section>}
+      <SourceManager notebookId={notebook.id} />
       <div className="notebook-shell">
-        <section className="panel"><h2>Nguồn tài liệu</h2><p className="muted">Chưa có chức năng upload. Dự kiến stage 3.</p></section>
         <section className="panel"><h2>Hội thoại</h2><p className="muted">Chưa có chat AI. Dự kiến stage 5.</p></section>
         <section className="panel"><h2>Dẫn chứng</h2><p className="muted">Chưa có trình xem tài liệu hoặc citation.</p></section>
       </div>

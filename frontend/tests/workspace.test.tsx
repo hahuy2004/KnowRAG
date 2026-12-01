@@ -113,7 +113,7 @@ describe("stage 2 workspace", () => {
     open();
     await screen.findByText("Chưa có notebook phù hợp");
     fireEvent.click(screen.getByRole("button", { name: "Đăng xuất" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Database chưa sẵn sàng");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Dịch vụ dữ liệu chưa sẵn sàng");
     expect(screen.getByRole("heading", { name: "Notebook của tôi" })).toBeInTheDocument();
   });
 

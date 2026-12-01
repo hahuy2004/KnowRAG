@@ -1,5 +1,8 @@
 # Stage 2 — Tài khoản, notebook cá nhân và nền phân quyền
 
+> Snapshot lịch sử của stage 2. Code hiện tại đã thêm [stage 3](../stage3/README.md);
+> hướng dẫn chạy upload/worker và báo cáo mới nằm trong `docs/stage3/`.
+
 **Ngày:** 30/11/2026 · **Stack:** FE React + TypeScript + Vite; BE FastAPI + SQLAlchemy.
 
 ## Stage này thực hiện việc gì?

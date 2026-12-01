@@ -4,7 +4,7 @@ from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-import backend.db.models  # noqa: F401 -- register stage 2 tables in shared metadata
+import backend.db.registry  # noqa: F401 -- register all business tables in shared metadata
 from shared.common.config import get_settings
 from shared.common.db import Base
 

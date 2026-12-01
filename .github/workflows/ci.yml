@@ -1,4 +1,4 @@
-name: Stage 2 checks
+name: Stage 3 checks
 
 on:
   push:
@@ -52,6 +52,11 @@ jobs:
       - name: Pull isolated PostgreSQL test image
         run: docker pull postgres:17.7-alpine
       - run: uv run --locked python scripts/smoke_stage2.py --postgres --regression --workers 2 --browser
+      - name: Pull isolated stage 3 infrastructure
+        run: |
+          docker pull valkey/valkey:8.1.4-alpine
+          docker pull pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+      - run: uv run --locked python scripts/smoke_stage3.py --regression --browser
 
   compose-config:
     runs-on: ubuntu-latest

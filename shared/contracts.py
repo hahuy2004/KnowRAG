@@ -1,4 +1,4 @@
-"""Versioned data contracts, not implemented business endpoints."""
+"""Foundational inter-service contracts; implemented HTTP schemas live in backend feature modules."""
 
 from datetime import datetime
 from enum import StrEnum

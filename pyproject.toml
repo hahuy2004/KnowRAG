@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "document-assistant-foundation"
 version = "0.1.0"
-description = "Document AI foundation, accounts and personal notebooks"
+description = "Document AI accounts, private notebooks and text-first document ingestion"
 requires-python = ">=3.12,<3.14"
 dependencies = [
   "fastapi==0.165.0",
@@ -17,6 +17,11 @@ dependencies = [
   "httpx==0.29.0",
   "redis==8.2.0",
   "argon2-cffi==25.1.0",
+  "celery[redis]==5.7.0",
+  "boto3==1.44.15",
+  "PyMuPDF==1.28.2",
+  "python-multipart==0.0.34",
+  "markdown-it-py==4.3.0",
 ]
 
 [project.optional-dependencies]
@@ -50,6 +55,10 @@ python_version = "3.12"
 files = ["backend", "rag", "shared"]
 strict = true
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["boto3", "botocore.*", "celery", "celery.*", "pymupdf", "pymupdf.*"]
+ignore_missing_imports = true
 
 [tool.uv]
 required-version = ">=0.9"

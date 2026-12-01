@@ -32,7 +32,7 @@ export function LoginPage() {
         required maxLength={128} disabled={busy} /></label>
       <button className="primary-button" disabled={busy}>{busy ? "Đang đăng nhập…" : "Đăng nhập"}</button>
     </form>
-    <p className="muted">Chưa có upload, xử lý tài liệu hoặc chat AI.</p>
+    <p className="muted">Stage 3 có upload và trích xuất tài liệu sau khi cấu hình hạ tầng. Chưa có chat AI.</p>
     <Link className="text-link" to="/system">Xem trạng thái hệ thống</Link>
   </section></div>;
 }

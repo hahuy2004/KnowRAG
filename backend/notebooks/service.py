@@ -53,5 +53,14 @@ async def update_notebook(notebook_id: UUID, body: NotebookInput, identity: Iden
 
 async def delete_notebook(notebook_id: UUID, identity: Identity, db: AsyncSession) -> None:
     item = await owned_notebook(notebook_id, identity, db, lock=True)
+    # Notebook -> source -> job lock order. Fence workers before removing the notebook.
+    from backend.sources.models import Source
+    from backend.sources.service import tombstone
+
+    sources = (await db.scalars(select(Source).where(
+        Source.notebook_id == item.id, Source.deleted_at.is_(None),
+    ).order_by(Source.id).with_for_update())).all()
+    for source in sources:
+        await tombstone(source, db)
     await db.delete(item)
     await db.commit()

@@ -6,14 +6,34 @@ const messages: Record<number, string> = {
   403: "Bạn không có quyền thực hiện hoặc kiểm tra bảo mật chưa hợp lệ.",
   404: "Không tìm thấy nội dung hoặc bạn không có quyền truy cập.",
   409: "Tên đăng nhập đã được sử dụng.",
+  410: "Lần upload này đã bị xóa. Hãy chọn file lại để tạo lần upload mới.",
+  413: "File hoặc tổng dung lượng upload vượt giới hạn cho phép.",
+  415: "Chỉ hỗ trợ PDF có chữ, TXT và Markdown.",
   422: "Dữ liệu chưa hợp lệ. Vui lòng kiểm tra các trường nhập.",
   429: "Đã thử đăng nhập quá nhiều lần. Vui lòng đợi 5 phút.",
-  503: "Database chưa sẵn sàng. Kiểm tra cấu hình và migration của Backend."
+  503: "Dịch vụ dữ liệu chưa sẵn sàng. Kiểm tra database, kho file và cấu hình Backend."
+};
+const codes: Record<string, string> = {
+  ingestion_not_configured: "Chưa bật xử lý tài liệu. Xem hướng dẫn thiết lập stage 3.",
+  notebook_quota_exceeded: "Notebook đã vượt hạn mức số tài liệu hoặc dung lượng.",
+  too_many_pending_jobs: "Notebook có quá nhiều tài liệu đang chờ xử lý.",
+  idempotency_conflict: "Mã upload đã dùng cho nội dung khác. Hãy chọn file lại.",
+  invalid_text_encoding: "TXT/Markdown cần được lưu bằng UTF-8.",
+  invalid_text_file: "File văn bản có dữ liệu nhị phân hoặc ký tự không hợp lệ.",
+  invalid_pdf_signature: "Nội dung file không có định dạng PDF hợp lệ.",
+  empty_file: "Không thể upload file rỗng.",
+  upload_expired: "Lần gửi file đã quá hạn lưu tạm. Hãy gửi lại; hệ thống chưa tiếp nhận tài liệu này.",
+  job_not_cancellable: "Tài liệu không còn ở trạng thái có thể hủy. Hãy làm mới danh sách.",
+  job_not_retryable: "Chỉ có thể thử lại tài liệu lỗi hoặc đã hủy.",
+  file_type_mismatch: "Phần mở rộng không khớp với nội dung file.",
+  original_integrity_error: "File gốc không khớp dữ liệu đã lưu. Không thể tải xuống.",
+  artifact_integrity_error: "Kết quả trích xuất không hợp lệ. Không thể mở nội dung.",
+  document_not_ready: "Tài liệu chưa xử lý xong."
 };
 
 export class ApiError extends Error {
-  constructor(public status: number) {
-    super(messages[status] ?? "Không thể xử lý yêu cầu. Vui lòng thử lại.");
+  constructor(public status: number, code?: string) {
+    super((code && codes[code]) || messages[status] || "Không thể xử lý yêu cầu. Vui lòng thử lại.");
   }
 }
 
@@ -44,9 +64,9 @@ export async function withSessionLock<T>(action: () => Promise<T>): Promise<T> {
 
 async function raw(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
-  if (init.body) headers.set("Content-Type", "application/json");
+  if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
   if (!["GET", "HEAD"].includes(init.method ?? "GET")) headers.set("X-CSRF-Token", csrf());
-  const signals = [AbortSignal.timeout(12_000)];
+  const signals = [AbortSignal.timeout(init.body instanceof FormData ? 120_000 : 12_000)];
   if (init.signal) signals.push(init.signal);
   return fetch("/api/v1" + path, {
     ...init, credentials: "same-origin", cache: "no-store", headers,
@@ -80,9 +100,7 @@ async function refreshAccess(epoch: number): Promise<void> {
   await refreshing.promise;
 }
 
-export async function api<T>(
-  path: string, schema: z.ZodType<T>, init: RequestInit = {}, retry = true
-): Promise<T> {
+async function request(path: string, init: RequestInit, retry: boolean): Promise<{ response: Response; epoch: number }> {
   const epoch = authEpoch;
   const send = () => { checkEpoch(epoch); return raw(path, init); };
   let response = await (["/auth/login", "/auth/logout"].includes(path) ? withSessionLock(send) : send());
@@ -104,11 +122,36 @@ export async function api<T>(
   }
   if (!response.ok) {
     if (response.status === 401 && retry) window.dispatchEvent(new Event("session-expired"));
-    throw new ApiError(response.status);
+    let code: string | undefined;
+    try {
+      const parsed: unknown = await response.json();
+      const error = z.object({ error: z.object({ code: z.string() }) }).safeParse(parsed);
+      if (error.success) code = error.data.error.code;
+    } catch { /* Never echo server text or HTML. */ }
+    checkEpoch(epoch);
+    throw new ApiError(response.status, code);
   }
+  return { response, epoch };
+}
+
+export async function api<T>(
+  path: string, schema: z.ZodType<T>, init: RequestInit = {}, retry = true
+): Promise<T> {
+  const { response, epoch } = await request(path, init, retry);
   const data: unknown = response.status === 204 ? undefined : await response.json();
   checkEpoch(epoch);
   return schema.parse(data);
+}
+
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  const { response, epoch } = await request(path, {}, true);
+  const blob = await response.blob();
+  checkEpoch(epoch);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url; link.download = filename;
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export const noContent = z.undefined();

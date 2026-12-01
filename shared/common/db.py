@@ -12,7 +12,7 @@ class Base(DeclarativeBase):
 
 
 class SystemMetadata(Base):
-    """Foundation metadata; business models are registered by backend.db.models."""
+    """Foundation metadata; business models are registered by backend.db.registry."""
 
     __tablename__ = "system_metadata"
 

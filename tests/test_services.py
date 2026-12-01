@@ -52,7 +52,7 @@ def test_info_is_explicit_and_secret_free(factory, settings_factory):
     backend = response.json()["service"] == "backend"
     assert response.json()["authentication_implemented"] is backend
     implemented = {f["id"] for f in response.json()["features"] if f["status"] == "implemented"}
-    assert implemented == ({"authentication", "notebooks"} if backend else set())
+    assert implemented == ({"authentication", "notebooks", "upload_ingestion"} if backend else set())
     assert "DO_NOT_EXPOSE" not in response.text
     assert "secret-dsn" not in response.text
     assert "database_url" not in response.text
@@ -67,6 +67,10 @@ def test_contract_schema_distinguishes_account_routes_from_deferred_rag_routes(s
     assert schemas["implemented_business_endpoints"] is True
     assert response.status_code == 503  # Database disabled; never fake a working notebook API.
     assert "/api/v1/notebooks" in openapi["paths"]
+    source_path = "/api/v1/notebooks/{notebook_id}/sources"
+    upload_schema = openapi["paths"][source_path]["post"]["requestBody"]["content"]["multipart/form-data"]["schema"]
+    assert upload_schema["properties"]["files"]["items"]["format"] == "binary"
+    assert "DocumentPage" in openapi["components"]["schemas"]
     assert not any("chat" in path or "upload" in path for path in openapi["paths"])
     assert response.json()["error"]["request_id"] == response.headers["X-Request-ID"]
 

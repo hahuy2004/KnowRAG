@@ -1,4 +1,4 @@
-"""Stage 2 persistence. No source, document, conversation or sharing tables yet."""
+"""Account/notebook models; stage 3 source/job models are registered via db.registry."""
 
 from uuid import uuid4
 
