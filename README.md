@@ -1,116 +1,250 @@
-# Nền tảng trợ lý tài liệu AI
+# KnowRAG
 
-**Stage 3: upload, xử lý nền và quản lý tài liệu trong notebook riêng**, dành cho phát triển local.
+### A full-stack document workspace with local semantic search
 
-## Đã có gì?
+[![CI](https://github.com/hahuy2004/KnowRAG/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hahuy2004/KnowRAG/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![React](https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 
-- **FE:** React + TypeScript + Vite; login, notebook CRUD/tìm tên/phân trang, admin users,
-  quản lý phiên; upload, trạng thái tài liệu, cancel/retry, rename/download/delete và text/chunk previews.
-- **BE:** FastAPI; auth/session/refresh/revoke, Argon2id, cookie/CSRF, quản lý user và notebook
-  theo owner; source API có validation/quota/idempotency, CSRF và xóa có tombstone.
-- **Xử lý nền:** DB outbox → Celery/Valkey, lease/heartbeat/recovery và object cleanup;
-  parser PDF text/TXT/Markdown trong `rag/ingestion/`, có subprocess timeout.
-- **RAG HTTP API:** diagnostics/readiness; không phải cổng upload của browser và chưa có hỏi đáp AI.
-- **DB:** SQLAlchemy + Alembic; foundation metadata, users, sessions, refresh digests,
-  login counters, notebooks, sources/versions/chunks, jobs/outbox và object ledger. Chưa có bảng chat.
-- **Hạ tầng:** Compose cho PostgreSQL, Valkey, Elasticsearch và object storage; FE/BE/RAG chạy local.
-- **Chất lượng:** tests Python/FE, Chrome E2E local, HTTP smoke, type checking/lint, lockfiles và CI.
+KnowRAG turns uploaded documents into searchable, source-linked passages. Users organize
+documents in private notebooks, monitor background processing, and compare keyword,
+semantic, and hybrid retrieval without sending document content to an external embedding API.
 
-**Chưa có:** OCR/Office, embedding/search nội dung, chat/streaming/citation, summary, chia sẻ,
-SSO/MFA/password recovery hoặc model endpoint. Data contracts không phải pipeline RAG đã triển khai.
-Local đã kiểm thử với SQLite, PostgreSQL/Valkey/S3/Celery thật trong môi trường tạm và Chrome E2E.
-Migration/schema, quyền owner/admin, idempotency và các trường hợp job recovery/xóa đã được kiểm tra;
-chưa nghiệm thu production hoặc toàn bộ hạ tầng RAG.
+The project focuses on the engineering behind a RAG application: document ingestion,
+asynchronous jobs, embedding-space versioning, authorization-aware retrieval, and repeatable testing.
 
-## Bắt đầu
+**Status:** In development. Document ingestion and retrieval are implemented.
+Conversational answers, streaming, and an interactive citation viewer are planned.
+This is a local development project, not a production release.
 
-Xem [hướng dẫn chạy stage 3](docs/stage3/01_local_setup.md), gồm cấu hình private storage, migration
-và **4 terminal BE/worker/dispatcher/FE**. Cài dependencies tại root:
+[Features](#features) · [Architecture](#architecture) · [Getting started](#getting-started) · [Testing](#testing) · [Documentation](#documentation)
+
+## Features
+
+- **Private workspaces:** authenticated accounts, owner-scoped notebooks, session management,
+  and admin-provisioned users. Administrators do not have access to other users' private documents.
+- **Document ingestion:** upload text-based PDF, UTF-8 TXT, and Markdown files with validation,
+  checksums, quotas, and idempotent upload requests.
+- **Background processing:** extract text and provenance, create chunks, inspect processing
+  status, cancel or retry ingestion, and preview extracted content.
+- **Local embeddings:** run Qwen3-Embedding 0.6B through Ollama with a pinned model digest
+  and versioned embedding spaces.
+- **Hybrid search:** use Elasticsearch BM25, dense vector search, or Reciprocal Rank Fusion
+  (RRF), with source selection and bounded neighboring context.
+- **Evidence inspection:** inspect passage text, source names, version/chunk identifiers,
+  page or section metadata when available, and lexical/dense ranks.
+- **Document lifecycle:** rename, download, delete, and reindex sources. Extraction status
+  and search-index status are tracked separately.
+
+The current search workflow returns evidence, **not an AI-generated answer**.
+Scanned-document OCR, Office formats, notebook sharing, and summaries are not yet implemented.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["React + TypeScript"] --> API["FastAPI"]
+    API --> DB[("PostgreSQL")]
+    API --> Storage[("Private S3-compatible storage")]
+    DB --> Dispatcher["Job dispatcher"]
+    Dispatcher --> Queue["Valkey / Celery"]
+    Queue --> Worker["Parsing and indexing worker"]
+    Worker --> DB
+    Worker --> Storage
+    Worker --> Model["Ollama / Qwen3-Embedding"]
+    Worker --> Search[("Elasticsearch")]
+    API --> Model
+    API --> Search
+```
+
+**Ingestion:** upload → private object storage → durable job → extraction/chunking → embedding/indexing.
+
+**Retrieval:** query + selected sources → authorized scope → BM25/dense search → RRF →
+database revalidation → evidence.
+
+### Engineering decisions
+
+| Decision | Purpose |
+|---|---|
+| **Database-backed job state** | PostgreSQL stores ingestion/indexing state; Celery and Valkey transport tasks rather than act as the source of truth. |
+| **Outbox, leases, and build generations** | Support at-least-once delivery, interrupted-worker recovery, resumable indexing, and fencing of stale publications. |
+| **Separate storage responsibilities** | PostgreSQL holds metadata and chunks; private object storage holds originals/artifacts; Elasticsearch holds derived search data. |
+| **Authorization before and after retrieval** | Filter candidates using trusted scope, then validate source/version/build and text spans against the database. |
+| **Explicit embedding spaces** | Model revision, dimensions, preprocessing, and index configuration identify compatible vectors; equal dimensions alone are not enough. |
+| **Explicit degraded mode** | Embedding failures can produce BM25-only results with warnings; the application does not substitute synthetic vectors. |
+| **Bounded processing** | Upload quotas, parser subprocess limits, embedding batches, candidate limits, and text budgets constrain individual operations. |
+
+These mechanisms are covered by tests, but do not constitute a production security,
+availability, or data-deletion guarantee.
+
+## Tech stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React, TypeScript, Vite, React Router, Zod |
+| API | Python, FastAPI, Pydantic, SQLAlchemy, Alembic |
+| Identity | Argon2id password hashing, opaque HttpOnly sessions, session-bound CSRF, trusted Origin checks |
+| Background jobs | Celery, Valkey, database outbox and lease recovery |
+| Document processing | PyMuPDF, markdown-it-py, canonical text/chunk contracts |
+| Retrieval | Elasticsearch, BM25, dense vectors, RRF |
+| Embedding runtime | Ollama, Qwen3-Embedding 0.6B |
+| Persistence | PostgreSQL, S3-compatible object storage |
+| Tooling | Docker Compose, uv, npm workspaces, GitHub Actions |
+| Testing | pytest, Vitest, React Testing Library, Playwright, HTTP integration harnesses |
+
+## Getting started
+
+### Prerequisites
+
+- Python **3.12**
+- Node.js **24** and npm
+- Docker Desktop / Engine with Linux containers
+- Sufficient memory and disk space for PostgreSQL, object storage, Elasticsearch, and the local model
+
+The commands below use **PowerShell**. Infrastructure runs in Docker; the API, frontend,
+worker, and dispatcher run on the host.
 
 ```powershell
+git clone https://github.com/hahuy2004/KnowRAG.git
+cd KnowRAG
+
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install uv==0.13.10
 .\.venv\Scripts\uv.exe sync --extra dev --locked
 npm.cmd ci
+
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Nếu đã có `.venv`, không cần tạo lại. Dùng PostgreSQL cho pipeline stage 3;
-SQLite chỉ dành cho thử tài khoản/notebook hoặc unit/dev đơn giản. Bật
-`DA_DATABASE_ENABLED=true` và cấu hình DSN trong `.env` theo hướng dẫn. Không ghi đè `.env` đã có.
-Sau đó:
+Configure `.env` before starting services. Example credentials are placeholders, not
+working defaults. Preserve existing database credentials and back up an existing database
+before applying migrations.
 
-```powershell
-.\.venv\Scripts\python.exe -m alembic upgrade head
-.\.venv\Scripts\python.exe -m backend.cli bootstrap-admin --username admin --display-name "Quản trị viên"
-```
+Follow the setup guides in order:
 
-Bootstrap chỉ một lần, password nhập tại prompt; không có tài khoản/password mặc định.
-Các lệnh dưới đây mở phần tài khoản/notebook bằng **hai terminal** BE/FE tại thư mục gốc.
-Để dùng upload cần bật ingestion và chạy thêm worker/dispatcher theo hướng dẫn stage 3:
+1. [Accounts and initial admin setup](docs/stage2/01_local_setup.md)
+2. [Private storage, ingestion infrastructure, and workers](docs/stage3/01_local_setup.md)
+3. [Local embedding model, model digest, and search index](docs/stage4/01_local_setup.md)
+
+There is no default web-admin password or public signup. Bootstrap the admin once;
+existing installations should reuse their accounts.
+
+<details>
+<summary>Development process commands</summary>
+
+After configuring infrastructure, migrating the database, and initializing storage/indexes,
+open four terminals at the repository root.
+
+**API**
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn backend.main:create_app --factory --host 127.0.0.1 --port 8000 --reload --loop asyncio --no-access-log --no-proxy-headers
 ```
 
+**Worker**
+
+```powershell
+.\.venv\Scripts\python.exe -m celery -A backend.jobs.celery_app:app worker --pool=solo --concurrency=1 --loglevel=WARNING --without-gossip --without-mingle
+```
+
+**Dispatcher**
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.jobs.dispatcher
+```
+
+**Frontend**
+
 ```powershell
 npm.cmd run dev:web
 ```
 
-RAG HTTP API chạy riêng nếu cần kiểm tra diagnostics, không bắt buộc cho auth/notebook/ingestion:
+Windows uses the Celery `solo` pool for local development. Restart these processes after
+changing `.env`. The optional RAG diagnostics HTTP service is not required for this workflow.
+
+</details>
+
+| Interface | Local URL |
+|---|---|
+| Web application | http://127.0.0.1:3000 |
+| Backend API documentation | http://127.0.0.1:8000/docs |
+
+Sign in → create a notebook → upload a document → wait for extraction and indexing →
+select sources → search and inspect evidence.
+
+## Testing
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn rag.main:create_app --factory --host 127.0.0.1 --port 8001 --reload --loop asyncio --no-access-log --no-proxy-headers
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\ruff.exe check .
+.\.venv\Scripts\mypy.exe
+npm.cmd run test:web
+npm.cmd run lint:web
+npm.cmd run typecheck:web
+npm.cmd run build:web
 ```
 
-Các lệnh trên không yêu cầu chạy file `.ps1`. Có wrapper `scripts/dev.ps1` khi chính sách máy cho phép, nhưng máy thực hiện hiện chặn PowerShell scripts; không cần thay execution policy.
+**Local validation snapshot — December 2026:**
 
-| Thành phần | Địa chỉ local |
-|---|---|
-| FE | http://127.0.0.1:3000 |
-| Backend Swagger | http://127.0.0.1:8000/docs |
-| RAG Swagger | http://127.0.0.1:8001/docs |
+| Suite | Result | Scope |
+|---|---|---|
+| Default Python suite | 168 passed, 10 skipped | Unit, API, parser, migration, authorization, and job-state tests; external-infrastructure and PostgreSQL-only cases are skipped in the default run. |
+| Frontend | 43 passed | UI behavior, contracts, request handling, and evidence inspection. |
+| Separate PostgreSQL regression suite | 125 passed | Includes concurrency and publication races; overlaps with the default suite. |
+| Chrome end-to-end | 6 passed | Accounts, session handling, ingestion, and retrieval workflows. |
 
-Mở web để đăng nhập, hoặc `/system` để xem diagnostics. Chỉ thử tài khoản/notebook với SQLite thì
-không bắt buộc Docker; upload stage 3 cần DB, Valkey/S3 và worker/dispatcher theo hướng dẫn.
-Auth/notebook cần DB có migration; DB chưa sẵn sàng trả 503, không tạo dữ liệu giả.
-`/health/ready` kiểm tra bộ hạ tầng đầy đủ nên có thể vẫn 503 khi auth/notebook đang hoạt động.
+For real-service validation, the integration harness uses isolated PostgreSQL, Valkey,
+object storage, and test indexes alongside a configured local model/Elasticsearch endpoint.
+With the required Docker images available and Chrome installed:
 
-## Cấu trúc
+```powershell
+.\.venv\Scripts\python.exe scripts/smoke_stage4.py --regression --browser --browser-channel chrome
+```
+
+CI runs static checks, unit tests, builds, and ingestion/account integration workflows.
+The model-backed retrieval harness is run separately. Tests and small synthetic retrieval
+benchmarks are regression evidence, not a claim of production readiness or universal retrieval accuracy.
+
+## Project structure
 
 ```text
-frontend/       React + TypeScript + Vite, accounts/notebooks/sources UI, unit và E2E tests
-backend/        FastAPI accounts/notebooks/sources, jobs/worker/dispatcher, CLI và diagnostics
-rag/            Parser library text-first + FastAPI diagnostics; chưa retrieval/model/chat
-shared/         Python contracts, settings, health, logs và DB dùng chung
-infra/          Compose, migrations và ví dụ reverse proxy
-tests/          Python unit/ASGI/migration/integration opt-in
-scripts/        Dev/check PowerShell và HTTP smoke test
-docs/           Tài liệu và báo cáo stage 0–3
+frontend/   React application, typed API clients, UI tests, and browser tests
+backend/    Feature-based FastAPI modules, persistence, jobs, and retrieval adapters
+rag/        Document parser, retrieval-unit splitting, and rank fusion
+shared/     Configuration, contracts, database utilities, health checks, and logging
+infra/      Docker Compose, database migrations, and reverse-proxy examples
+tests/      Python unit, API, migration, security-boundary, and recovery tests
+scripts/    Development utilities, integration harnesses, and retrieval evaluation
+docs/       Setup guides, implementation reports, test results, and design decisions
 ```
 
-Backend chia theo nghiệp vụ `auth/`, `users/`, `notebooks/`, `sources/`, `jobs/`, `system/`, với `core/` và `db/`
-dùng chung nội bộ. Xem [quy ước cấu trúc backend](backend/README.md).
-Giữ API/lệnh khởi động stage 2, bổ sung source API và worker/dispatcher stage 3.
+See [backend module organization](backend/README.md) for the service boundaries and conventions.
 
-FE gọi `/api/v1/*` trên BE qua Vite proxy. Không có API server trong FE; không lưu bearer token
-hoặc password trong localStorage/sessionStorage.
-Khi build, static files nằm ở `frontend/dist/`; dùng `npm.cmd run preview:web` để kiểm tra local,
-không dùng preview làm production server. Khi host static cần reverse proxy `/api` riêng;
-xem [API và bảo mật stage 3](docs/stage3/02_api_and_security.md).
+## Roadmap
 
-**Sau khi cập nhật từ cấu trúc cũ:** dừng các server cũ bằng Ctrl+C, chạy lại `uv sync` và
-`npm.cmd ci` theo hướng dẫn trên rồi dùng các lệnh mới. Không cần tạo lại `.venv` nếu đã có.
+- [x] Accounts, sessions, and private notebooks
+- [x] Text-first uploads and asynchronous document processing
+- [x] Local embeddings, hybrid retrieval, and evidence inspection
+- [ ] Conversational answers grounded in selected sources
+- [ ] Streaming, conversation history, and an interactive citation viewer
+- [ ] Office documents, OCR, notes, and source-aware summaries
+- [ ] Shared notebooks and expanded document-version lifecycle
+- [ ] Production hardening, load/fault testing, and deployment
 
-## Tài liệu
+## Documentation
 
-- [Hồ sơ stage 3 hiện tại](docs/stage3/README.md).
-- [Stage 3 làm gì; FE/BE/worker đã code gì?](docs/stage3/00_implementation_report.md).
-- [Kiểm thử stage 3 và phần chưa kiểm chứng](docs/stage3/03_test_report.md).
-- [Hồ sơ stage 2 — snapshot tài khoản/notebook](docs/stage2/README.md).
-- [Kết quả rà soát độ ổn định stage 2](docs/stage2/04_stability_review.md).
-- [Hồ sơ stage 1 — snapshot nền trước stage 2](docs/stage1/README.md).
-- [Yêu cầu và kế hoạch stage 0](docs/stage0/README.md).
+Detailed engineering reports and setup instructions are maintained in Vietnamese.
 
-Không dùng bản này cho production: có auth nhưng chưa security/deployment review; API vẫn chỉ
-bind loopback, cấu hình production bị từ chối. Cookie không Secure chỉ cho local HTTP.
-Không đưa tài liệu/credentials thật vào Git.
+- [Current implementation overview](docs/stage4/00_implementation_report.md)
+- [Retrieval API and authorization](docs/stage4/02_api_and_security.md)
+- [Indexing lifecycle and operational limits](docs/stage4/04_indexing_and_limits.md)
+- [Test results and retrieval evaluation](docs/stage4/03_test_report.md)
+- [Ingestion architecture and worker invariants](docs/stage3/04_jobs_and_limits.md)
+- [Accounts and notebook documentation](docs/stage2/README.md)
+
+**Security and licensing:** Keep credentials and private documents out of Git.
+Local loopback settings are not a production deployment configuration. Review dependency
+licenses and deployment requirements, including document-processing and storage components,
+before adopting the stack beyond local development.
