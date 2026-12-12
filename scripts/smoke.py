@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
 
@@ -67,6 +68,28 @@ def stop_process(process: subprocess.Popen[bytes]) -> None:
         process.wait(timeout=5)
 
 
+def assert_backend_snapshot(snapshot: dict[str, Any]) -> list[str]:
+    """Check current capabilities without confusing implemented code with enabled services."""
+    live = snapshot["live"]
+    info = snapshot["info"]
+    ready = snapshot["ready"]
+    assert live["available"] is True
+    assert info["available"] is True
+    assert ready["available"] is True
+    assert live["data"]["service"] == info["data"]["service"] == ready["data"]["service"] == "backend"
+    assert live["data"]["stage"] == info["data"]["stage"] == ready["data"]["stage"] == 4
+    assert info["data"]["implementation"] == "hybrid_retrieval"
+    assert info["data"]["ingestion_enabled"] is False
+    assert info["data"]["retrieval_enabled"] is False
+    implemented = sorted(feature["id"] for feature in info["data"]["features"]
+                         if feature["status"] == "implemented")
+    assert implemented == ["authentication", "hybrid_retrieval", "notebooks", "upload_ingestion"]
+    assert ready["data"]["status"] == "not_ready"
+    assert ready["data"]["business_features_ready"] is False
+    assert all(item["status"] == "not_configured" for item in ready["data"]["checks"])
+    return implemented
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dev", action="store_true", help="Check Vite dev instead of built preview")
@@ -95,6 +118,8 @@ def main() -> None:
         "DA_SEARCH_ENABLED": "false",
         "DA_STORAGE_ENABLED": "false",
         "DA_RAG_ENABLED": "false",
+        "DA_INGESTION_ENABLED": "false",
+        "DA_RETRIEVAL_ENABLED": "false",
         "BACKEND_URL": backend,
     }
     commands = [
@@ -139,16 +164,14 @@ def main() -> None:
         status, data = request(web + "/api/v1/system/status")
         snapshot = json.loads(data)
         assert status == 200
-        assert snapshot["live"]["available"] is True
-        assert snapshot["info"]["data"]["implementation"] == "document_ingestion"
-        assert snapshot["ready"]["data"]["status"] == "not_ready"
-        assert snapshot["ready"]["data"]["business_features_ready"] is False
-        assert all(item["status"] == "not_configured" for item in snapshot["ready"]["data"]["checks"])
+        implemented = assert_backend_snapshot(snapshot)
         print(json.dumps({
             "result": "passed",
             "scope": "real local HTTP: Vite -> proxy -> backend; RAG liveness; no external infra",
             "frontend_mode": "dev" if args.dev else "built_preview",
-            "implemented_features": ["authentication", "personal_notebooks"],
+            "implemented_features": implemented,
+            "retrieval_enabled": False,
+            "retrieval_integration_tested": False,
             "rag_pipeline_implemented": False,
             "docker_integration_tested": False,
         }))
