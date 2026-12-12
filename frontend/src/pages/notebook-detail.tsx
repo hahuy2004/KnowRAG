@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, errorMessage, noContent } from "@/lib/http";
 import { notebookSchema, type Notebook } from "@/lib/workspace-contracts";
 import { SourceManager } from "@/components/source-manager";
+import { EvidenceSearch } from "@/components/evidence-search";
 
 export function NotebookDetailPage() {
   const { notebookId } = useParams();
@@ -56,6 +57,7 @@ export function NotebookDetailPage() {
         <div className="toolbar"><button className="danger-button" disabled={busy} onClick={() => void remove()}>Xác nhận xóa</button>
           <button className="refresh-button" disabled={busy} onClick={() => setConfirmDelete(false)}>Hủy</button></div></section>}
       <SourceManager notebookId={notebook.id} />
+      <EvidenceSearch key={notebook.id} notebookId={notebook.id} />
       <div className="notebook-shell">
         <section className="panel"><h2>Hội thoại</h2><p className="muted">Chưa có chat AI. Dự kiến stage 5.</p></section>
         <section className="panel"><h2>Dẫn chứng</h2><p className="muted">Chưa có trình xem tài liệu hoặc citation.</p></section>

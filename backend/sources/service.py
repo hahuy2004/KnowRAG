@@ -193,12 +193,22 @@ async def accept_upload(
 
 
 async def tombstone(source: Source, db: AsyncSession) -> None:
+    from backend.retrieval.jobs import cleanup_marker
+    from backend.retrieval.models import RetrievalJob
+
     source.deleted_at = now()
     versions = (await db.scalars(select(SourceVersion.id).where(SourceVersion.source_id == source.id))).all()
     jobs = (await db.scalars(select(IngestionJob).where(IngestionJob.version_id.in_(versions)).with_for_update())).all()
     for job in jobs:
         job.status, job.stage, job.run_token = "cancelled", "deleted", None
         job.lease_expires_at, job.updated_at = None, now()
+    retrieval_jobs = (await db.scalars(select(RetrievalJob).where(
+        RetrievalJob.version_id.in_(versions),
+    ).with_for_update())).all()
+    for retrieval_job in retrieval_jobs:
+        await cleanup_marker(db, retrieval_job)
+        retrieval_job.status, retrieval_job.run_token = "deleted", None
+        retrieval_job.lease_expires_at, retrieval_job.updated_at = None, now()
     await db.execute(delete(SourceChunk).where(SourceChunk.version_id.in_(versions)))
     objects = (await db.scalars(select(StoredObject).where(StoredObject.source_id == source.id))).all()
     for obj in objects:

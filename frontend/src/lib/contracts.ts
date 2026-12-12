@@ -3,7 +3,7 @@ import { z } from "zod";
 export const liveSchema = z.object({
   service: z.literal("backend"),
   status: z.literal("alive"),
-  stage: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  stage: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   version: z.string()
 });
 export const infoSchema = z.object({
@@ -11,8 +11,8 @@ export const infoSchema = z.object({
   version: z.string(),
   contract_version: z.string(),
   environment: z.enum(["development", "test"]),
-  stage: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-  implementation: z.enum(["foundation_only", "accounts_notebooks", "document_ingestion"]),
+  stage: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+  implementation: z.enum(["foundation_only", "accounts_notebooks", "document_ingestion", "hybrid_retrieval"]),
   authentication_implemented: z.boolean(),
   features: z.array(z.object({
     id: z.string(),
@@ -22,7 +22,7 @@ export const infoSchema = z.object({
 });
 export const readySchema = z.object({
   service: z.literal("backend"),
-  stage: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  stage: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   status: z.enum(["ready", "not_ready"]),
   readiness_scope: z.literal("infrastructure_only"),
   business_features_ready: z.literal(false),

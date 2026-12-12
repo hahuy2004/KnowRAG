@@ -17,3 +17,17 @@ def run_ingestion(job_id: str) -> None:
 
 
 process_document = app.task(name="knowrag.ingest")(run_ingestion)
+
+
+def run_index(identity: str) -> None:
+    from backend.retrieval.jobs import index_version
+
+    try:
+        asyncio.run(index_version(identity))
+    except Exception as exc:
+        logging.getLogger("doc_assistant.worker").warning(
+            "indexing_interrupted", extra={"error_type": type(exc).__name__},
+        )
+
+
+process_index = app.task(name="knowrag.index")(run_index)

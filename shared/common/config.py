@@ -49,8 +49,21 @@ class Settings(BaseSettings):
     parser_max_text_chars: int = Field(default=2_000_000, ge=1000, le=5_000_000)
     artifact_max_bytes: int = Field(default=16 * 1024 * 1024, ge=1024, le=32 * 1024 * 1024)
     chunk_tokens: int = Field(default=400, ge=32, le=800)
+    retrieval_enabled: bool = False
+    embedding_url: str = "http://127.0.0.1:11434"
+    embedding_model: str = "qwen3-embedding:0.6b"
+    embedding_revision: str = ""  # Set explicitly from the local model probe; never auto-pull.
+    embedding_dimensions: int = Field(default=1024, ge=32, le=4096)
+    embedding_timeout_seconds: float = Field(default=45, ge=1, le=90)
+    embedding_batch_size: int = Field(default=4, ge=1, le=16)
+    embedding_input_bytes: int = Field(default=4096, ge=128, le=4096)
+    retrieval_index_prefix: str = Field(default="knowrag-units", pattern=r"^[a-z][a-z0-9_-]{2,39}$")
+    retrieval_search_seconds: float = Field(default=15, ge=1, le=20)
+    retrieval_candidates: int = Field(default=60, ge=20, le=200)
+    retrieval_text_budget: int = Field(default=16000, ge=2000, le=32000)
+    retrieval_bm25_fallback: bool = True
 
-    @field_validator("search_url", "storage_url", "rag_url")
+    @field_validator("search_url", "storage_url", "rag_url", "embedding_url")
     @classmethod
     def validate_service_url(cls, value: str) -> str:
         parts = urlsplit(value)

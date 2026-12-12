@@ -127,6 +127,17 @@ async def loop(once: bool) -> None:
             )
             if once:
                 raise SystemExit("Dispatcher failed; verify database, migrations and storage configuration") from None
+        if settings.retrieval_enabled:
+            from backend.retrieval.dispatcher import tick as retrieval_tick
+
+            try:
+                await retrieval_tick(settings)
+            except Exception as exc:
+                logging.getLogger("doc_assistant.dispatcher").warning(
+                    "retrieval_tick_deferred", extra={"error_type": type(exc).__name__},
+                )
+                if once:
+                    raise SystemExit("Retrieval dispatcher failed; verify migrations and embedding configuration") from None
         if once:
             return
         await asyncio.sleep(2)

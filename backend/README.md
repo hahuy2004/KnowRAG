@@ -1,6 +1,6 @@
 # Cấu trúc backend
 
-Backend FastAPI phục vụ tài khoản, notebook cá nhân, upload/xử lý nền tài liệu và diagnostics.
+Backend FastAPI phục vụ tài khoản, notebook cá nhân, upload/xử lý nền, retrieval và diagnostics.
 Code chia theo **nghiệp vụ**, không gom mọi router/schema vào một file lớn.
 
 ```text
@@ -45,6 +45,12 @@ backend/
     └── session.py          # Lifecycle engine/session, dependency DB và lỗi 503
 ```
 
+Stage 4 thêm `backend/retrieval/`: `router.py`/`schemas.py`/`service.py` cho search owner-only;
+`models.py`/`jobs.py`/`dispatcher.py` cho indexing bền vững và cleanup;
+`embedding.py`/`elastic.py` cho adapters HTTP local; `config.py` cho embedding space;
+`cli.py` cho probe model/init index. Không đặt auth/SQL trong `rag/retrieval/`;
+thư viện RAG đó chỉ giữ splitter và rank fusion thuần.
+
 Các thư mục Python có `__init__.py`; không re-export module cũ để che import chưa cập nhật.
 
 ## Trách nhiệm và quy tắc mở rộng
@@ -79,4 +85,5 @@ Parser library ở `rag/ingestion/` chạy trong child process; không đưa fil
 Canonical artifact v1 ở `shared/documents.py`, dùng chung cho parser và API preview mà không nạp
 native PDF parser vào API/Celery parent.
 
-Hướng dẫn chạy hiện tại: [stage 3 local setup](../docs/stage3/01_local_setup.md).
+Stage 4 thêm migration `0004_hybrid_retrieval`, không thay auth policy hoặc reset dữ liệu.
+Hướng dẫn chạy hiện tại: [stage 4 local setup](../docs/stage4/01_local_setup.md).

@@ -18,7 +18,7 @@ import httpx
 import pymupdf
 from smoke import free_port, stop_process, wait_for
 from smoke_stage2 import smoke_database
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from backend.core.security import now
@@ -29,6 +29,33 @@ from shared.common.config import Settings
 from shared.common.db import make_engine
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+@contextmanager
+def owned_retrieval(enabled):
+    if not enabled:
+        yield None
+        return
+    from backend.retrieval.config import index_name
+    from backend.retrieval.elastic import ElasticIndex
+    from backend.retrieval.embedding import OllamaEmbedding
+
+    settings = Settings()
+    settings = settings.model_copy(update={
+        "embedding_revision": OllamaEmbedding(settings).model_digest(),
+        "retrieval_index_prefix": "stage4-smoke-" + uuid4().hex[:10],
+    })
+    index = ElasticIndex(settings)
+    try:
+        index.initialize()
+        yield settings
+    finally:
+        # Only the randomly named test index created above, never a user index or wildcard.
+        with httpx.Client(trust_env=False, timeout=15, auth=(
+            settings.search_username, settings.search_password.get_secret_value(),
+        )) as client:
+            response = client.delete(settings.search_url + "/" + index_name(settings))
+            assert response.status_code in {200, 404}
 
 
 @contextmanager
@@ -97,6 +124,7 @@ def main():
     parser.add_argument("--browser", action="store_true")
     parser.add_argument("--browser-channel")
     parser.add_argument("--regression", action="store_true")
+    parser.add_argument("--retrieval", action="store_true", help="Also validate stage 4 with preinstalled local model/search")
     args = parser.parse_args()
     node = shutil.which("node")
     vite = ROOT / "node_modules/vite/bin/vite.js"
@@ -111,7 +139,8 @@ def main():
     with smoke_database(True) as database_url, \
          owned_container("valkey/valkey:8.1.4-alpine", ["valkey-server", "--save", "", "--appendonly", "no"], port=6379) as (redis_container, redis_port), \
          owned_container("pgsty/minio:RELEASE.2026-08-04T00-00-00Z", ["server", "/data"], port=9000,
-                         environment={"MINIO_ROOT_USER": access, "MINIO_ROOT_PASSWORD": secret}) as (_, storage_port):
+                          environment={"MINIO_ROOT_USER": access, "MINIO_ROOT_PASSWORD": secret}) as (_, storage_port), \
+         owned_retrieval(args.retrieval) as retrieval_settings:
         storage_url = f"http://127.0.0.1:{storage_port}"
         ready_storage(storage_url)
         env = {
@@ -125,6 +154,15 @@ def main():
             "BACKEND_URL": backend, "STAGE2_BASE_URL": web, "STAGE2_TEST_PASSWORD": password,
             "STAGE3_TEST_ENABLED": "1",
         }
+        if args.retrieval:
+            assert retrieval_settings is not None
+            env.update({
+                "DA_RETRIEVAL_ENABLED": "true", "DA_EMBEDDING_REVISION": retrieval_settings.embedding_revision,
+                "DA_RETRIEVAL_INDEX_PREFIX": retrieval_settings.retrieval_index_prefix,
+                "STAGE4_TEST_ENABLED": "1",
+            })
+        else:
+            env["DA_RETRIEVAL_ENABLED"] = "false"
         if args.browser_channel:
             env["DA_BROWSER_CHANNEL"] = args.browser_channel
         settings = Settings(
@@ -144,7 +182,8 @@ def main():
         subprocess.run([sys.executable, "-c", seed], cwd=ROOT, env=env, check=True)
         if args.regression:
             subprocess.run(
-                [sys.executable, "-m", "pytest", "tests/test_stage2.py", "tests/test_stage3.py", "-q", "--tb=short"],
+                [sys.executable, "-m", "pytest", "tests/test_stage2.py", "tests/test_stage3.py",
+                 *(["tests/test_stage4.py", "tests/test_stage4_recovery.py"] if args.retrieval else []), "-q", "--tb=short"],
                 cwd=ROOT, env={**env, "DA_STAGE2_TEST_DATABASE_URL": database_url,
                                "DA_STAGE2_OWNED_TEST_DATABASE": "1",
                                "DA_CORS_ORIGINS": json.dumps(["http://127.0.0.1:3000", "http://localhost:3000"])},
@@ -201,6 +240,78 @@ def main():
                 assert client.get(source_path).json()["status"] == "queued"
                 start("worker")
                 source_status(client, source_path, {"ready"})
+                if args.retrieval:
+                    from retrieval_eval import evaluate
+
+                    report, evaluation_sources = evaluate(client, notebook, ROOT / ".local/stage4-evaluation.json")
+                    print(json.dumps({"stage4_evaluation": {
+                        mode: {key: value for key, value in values.items() if key != "runs"}
+                        for mode, values in report["modes"].items()
+                    }}))
+                    # Physical deletion eventually removes index data; ACLs fence it immediately.
+                    deleted_source = evaluation_sources["solar"]
+                    assert client.delete(base + "/" + deleted_source).status_code == 204
+                    result = client.post(f"/api/v1/notebooks/{notebook}/search", json={
+                        "query": "solar electricity", "mode": "dense",
+                    })
+                    assert result.status_code == 200, result.text
+                    assert all(hit["source_id"] != deleted_source for hit in result.json()["results"])
+                    # Exercise the actual cleanup adapter, only in this owned test database/index.
+                    from backend.retrieval.dispatcher import tick as retrieval_tick
+                    from backend.retrieval.elastic import ElasticIndex
+                    from backend.retrieval.models import SearchCleanup
+                    from backend.sources.models import SourceVersion
+
+                    async def expire_search_cleanup():
+                        engine = make_engine(database_url)
+                        try:
+                            async with async_sessionmaker(engine)() as db:
+                                from backend.retrieval.models import RetrievalJob
+
+                                build = await db.scalar(select(RetrievalJob.build_id).join(SourceVersion).where(
+                                    SourceVersion.source_id == deleted_source,
+                                ))
+                                await db.execute(update(SearchCleanup).where(SearchCleanup.build_id == build)
+                                                 .values(available_at=now() - 1))
+                                await db.commit()
+                        finally:
+                            await engine.dispose()
+                    asyncio.run(expire_search_cleanup())
+                    cleanup_settings = retrieval_settings.model_copy(update={
+                        "database_enabled": True, "database_url": settings.database_url, "retrieval_enabled": True,
+                    })
+                    cleanup = asyncio.run(retrieval_tick(cleanup_settings, sender=lambda _: None))
+                    assert cleanup["cleaned"] >= 1
+                    assert ElasticIndex(cleanup_settings).request("POST", "/_count", {
+                        "query": {"term": {"source_id": deleted_source}},
+                    })["count"] == 0
+
+                    # A second owned API uses an unavailable local endpoint but the same embedding space.
+                    # Verify real connection failure is explicit BM25 fallback, not a mock vector.
+                    fallback_port = free_port()
+                    fallback_log = (ROOT / ".local/stage4-fallback.log").open("wb")
+                    fallback = subprocess.Popen([
+                        sys.executable, "-m", "uvicorn", "backend.main:create_app", "--factory",
+                        "--host", "127.0.0.1", "--port", str(fallback_port), "--loop", "asyncio",
+                        "--no-access-log", "--no-proxy-headers",
+                    ], cwd=ROOT, env={**env, "DA_EMBEDDING_URL": f"http://127.0.0.1:{free_port()}"},
+                       stdout=fallback_log, stderr=subprocess.STDOUT)
+                    try:
+                        fallback_url = f"http://127.0.0.1:{fallback_port}"
+                        wait_for(fallback_url + "/health/live", fallback)
+                        with httpx.Client(base_url=fallback_url, cookies=httpx.Cookies(client.cookies),
+                                          headers=dict(client.headers), trust_env=False, timeout=25) as degraded:
+                            response = degraded.post(f"/api/v1/notebooks/{notebook}/search", json={
+                                "query": "sao lưu dữ liệu", "mode": "hybrid",
+                                "source_ids": list(evaluation_sources.values())[1:],
+                            })
+                            assert response.status_code == 200, response.text
+                            value = response.json()
+                            assert value["used_mode"] == "bm25" and value["degraded"] and value["results"]
+                            assert "query_embedding_unavailable" in value["warnings"], value["warnings"]
+                    finally:
+                        stop_process(fallback)
+                        fallback_log.close()
                 chunks = client.get(source_path + "/chunks").json()
                 assert chunks["total"] > 0 and chunks["version_id"] == item["version_id"]
                 assert "日本語" in "".join(c["text"] for c in chunks["items"])
@@ -300,21 +411,28 @@ def main():
                 env["STAGE3_SCAN_FIXTURE"] = str(scan)
                 try:
                     subprocess.run(
-                        [node, str(ROOT / "node_modules/@playwright/test/cli.js"), "test", "stage3.spec.ts",
+                        [node, str(ROOT / "node_modules/@playwright/test/cli.js"), "test",
+                         *(["stage2.spec.ts"] if args.retrieval else []), "stage3.spec.ts",
                          "--config=playwright.config.ts"], cwd=ROOT / "frontend", env=env, check=True,
                     )
                 finally:
                     scan.unlink(missing_ok=True)
+                if args.retrieval:
+                    subprocess.run(
+                        [node, str(ROOT / "node_modules/@playwright/test/cli.js"), "test", "stage4.spec.ts",
+                         "--config=playwright.config.ts"], cwd=ROOT / "frontend", env=env, check=True,
+                    )
         finally:
             for process in reversed(list(processes.values())):
                 stop_process(process)
             for log in logs.values():
                 log.close()
     print(json.dumps({
-        "result": "passed", "stage": 3, "real_s3": True, "real_celery_valkey": True,
+        "result": "passed", "stage": 4 if args.retrieval else 3, "real_s3": True, "real_celery_valkey": True,
         "real_postgresql": True, "api_workers": 2, "browser": args.browser, "regression": args.regression,
         "broker_pause_recovery": args.regression,
         "owned_resources_cleaned": True,
+        "stage4_real_embedding_elasticsearch": args.retrieval,
     }))
 
 

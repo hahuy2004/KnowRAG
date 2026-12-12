@@ -14,6 +14,17 @@ const messages: Record<number, string> = {
   503: "Dịch vụ dữ liệu chưa sẵn sàng. Kiểm tra database, kho file và cấu hình Backend."
 };
 const codes: Record<string, string> = {
+  retrieval_not_configured: "Chưa bật tìm kiếm tài liệu. Xem hướng dẫn thiết lập stage 4.",
+  embedding_revision_required: "Cần cấu hình digest model local trước khi bật tìm kiếm.",
+  embedding_revision_mismatch: "Model local không khớp embedding space. Kiểm tra cấu hình và index lại.",
+  embedding_space_mismatch: "Index không khớp model/cấu hình hiện tại.",
+  embedding_unavailable: "Model embedding tạm thời không sẵn sàng.",
+  search_unavailable: "Elasticsearch tạm thời không sẵn sàng.",
+  search_index_missing: "Chưa khởi tạo index tìm kiếm của model hiện tại.",
+  search_busy: "Đang có nhiều yêu cầu tìm kiếm. Vui lòng thử lại sau.",
+  search_deadline_exceeded: "Tìm kiếm quá thời gian chờ. Thử lại hoặc chọn ít nguồn hơn.",
+  index_job_busy: "Nguồn đang chờ index hoặc đang index.",
+  dense_search_unavailable: "Chưa có embedding phù hợp để tìm theo ngữ nghĩa.",
   ingestion_not_configured: "Chưa bật xử lý tài liệu. Xem hướng dẫn thiết lập stage 3.",
   notebook_quota_exceeded: "Notebook đã vượt hạn mức số tài liệu hoặc dung lượng.",
   too_many_pending_jobs: "Notebook có quá nhiều tài liệu đang chờ xử lý.",
@@ -66,7 +77,7 @@ async function raw(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
   if (!["GET", "HEAD"].includes(init.method ?? "GET")) headers.set("X-CSRF-Token", csrf());
-  const signals = [AbortSignal.timeout(init.body instanceof FormData ? 120_000 : 12_000)];
+  const signals = [AbortSignal.timeout(init.body instanceof FormData ? 120_000 : path.endsWith("/search") ? 25_000 : 12_000)];
   if (init.signal) signals.push(init.signal);
   return fetch("/api/v1" + path, {
     ...init, credentials: "same-origin", cache: "no-store", headers,

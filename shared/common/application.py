@@ -35,17 +35,18 @@ def system_information(service: ServiceName, settings: Settings) -> dict[str, An
     is_backend = service == "backend"
     features = [
         {**feature, "status": "implemented" if is_backend and feature["id"] in
-         {"authentication", "notebooks", "upload_ingestion"} else feature["status"]} for feature in FEATURES
+         {"authentication", "notebooks", "upload_ingestion", "hybrid_retrieval"} else feature["status"]} for feature in FEATURES
     ]
     return {
         "service": service,
         "version": __version__,
         "contract_version": CONTRACT_VERSION,
         "environment": settings.environment,
-        "stage": 3 if is_backend else 1,
-        "implementation": "document_ingestion" if is_backend else "foundation_only",
+        "stage": 4 if is_backend else 1,
+        "implementation": "hybrid_retrieval" if is_backend else "foundation_only",
         "authentication_implemented": is_backend,
         "ingestion_enabled": settings.ingestion_enabled if is_backend else False,
+        "retrieval_enabled": settings.retrieval_enabled if is_backend else False,
         "features": features,
     }
 
@@ -82,9 +83,9 @@ def build_app(
         title=f"Document Assistant — {service} foundation",
         version=__version__,
         description=(
-            "Local development only. Backend: accounts, notebooks and text-first document ingestion. "
+            "Local development only. Backend: accounts, notebooks, ingestion and local hybrid retrieval. "
             "Parser library runs in background workers. RAG HTTP API: diagnostics only. "
-            "Embedding, retrieval, OCR and generation are NOT implemented."
+            "Embedding/search require explicit configuration. OCR and answer generation are NOT implemented."
         ),
     )
     app.state.settings = settings
@@ -129,7 +130,7 @@ def build_app(
 
     @app.get("/health/live", tags=["health"])
     async def live() -> dict[str, str | int]:
-        return {"service": service, "status": "alive", "stage": 3 if service == "backend" else 1, "version": __version__}
+        return {"service": service, "status": "alive", "stage": 4 if service == "backend" else 1, "version": __version__}
 
     @app.get(
         "/health/ready",

@@ -87,7 +87,7 @@ export function SystemDashboard() {
           <a className="nav-item" href="#scope">◇ <span>Phạm vi triển khai</span></a>
         </nav>
         <div className="sidebar-note">
-          <span className="eyebrow">STAGE 03</span>
+          <span className="eyebrow">STAGE 04</span>
           <h3>Tài liệu trong notebook cá nhân.</h3>
           <p>Giao diện này kiểm tra các kết nối thật. Không hiển thị dữ liệu tài liệu hoặc câu trả lời giả.</p>
         </div>
@@ -97,13 +97,13 @@ export function SystemDashboard() {
       <main id="overview">
         <header className="topbar">
           <span>Workspace <span className="separator">/</span> Nền tảng phát triển</span>
-          <span className="badge neutral">Giai đoạn 3 · v0.1.0</span>
+          <span className="badge neutral">Giai đoạn 4 · v0.1.0</span>
         </header>
         <section className="hero">
           <div>
             <div className="eyebrow">DOCUMENT INTELLIGENCE FOUNDATION</div>
             <h1>Một nền tảng rõ ràng.<br /><span>Để xây dựng tri thức.</span></h1>
-            <p>Kiểm tra ứng dụng, kết nối hạ tầng và phạm vi tài khoản, notebook, upload và trích xuất tài liệu.</p>
+            <p>Kiểm tra ứng dụng, hạ tầng, tài khoản/notebook, upload và tìm kiếm nội dung tài liệu.</p>
           </div>
           <button className="refresh-button" onClick={refresh} disabled={loading}>
             <span aria-hidden="true">↻</span> {loading ? "Đang kiểm tra…" : "Kiểm tra lại"}
@@ -161,16 +161,17 @@ export function SystemDashboard() {
             <div className="flow-block"><span>02</span><div><strong>Backend / RAG API</strong><small>Python trong .venv</small></div><b>LOCAL</b></div>
             <div className="flow-line" aria-hidden="true">↓</div>
             <div className="flow-block"><span>03</span><div><strong>Dịch vụ hạ tầng</strong><small>DB · Redis · Search · Storage</small></div><b>DOCKER</b></div>
-            <p>Stage 3 dùng DB, Valkey, object storage, dispatcher và worker. Parser chạy nền; chưa tải model.</p>
+            <p>Stage 4 thêm Elasticsearch và model embedding local. Phải cấu hình/pin model và khởi tạo index; không tự tải model khi mở web.</p>
           </section>
         </div>
 
         <section id="scope" className="panel scope-panel">
-          <div className="panel-header"><div><span className="eyebrow">IMPLEMENTATION SCOPE</span><h2>Đã có upload và trích xuất. Chưa có hỏi đáp AI.</h2></div></div>
+          <div className="panel-header"><div><span className="eyebrow">IMPLEMENTATION SCOPE</span><h2>Đã có tìm evidence. Chưa có hỏi đáp AI.</h2></div></div>
           <div className="scope-columns">
-            <div><h3 className="implemented-heading">Đã code ở stage 1–3</h3><ul className="scope-list">
+            <div><h3 className="implemented-heading">Đã code ở stage 1–4</h3><ul className="scope-list">
               <li>Đăng nhập, quản lý phiên và notebook cá nhân</li>
               <li>Upload PDF text/TXT/Markdown, job nền và xem nội dung trích xuất</li>
+              <li>Embedding local, BM25/dense/hybrid, chọn nguồn và xem evidence</li>
               <li>Giao diện trạng thái và nút kiểm tra kết nối</li><li>Backend / RAG API skeleton và health checks</li>
               <li>Contracts, typed errors và request ID</li><li>Migration nền, Compose và khung kiểm thử</li>
             </ul></div>
@@ -179,11 +180,11 @@ export function SystemDashboard() {
                 {snapshot.info.data.features.map(feature => <li key={feature.id}>
                   <span>{featureNames[feature.id] ?? feature.id}</span><span>{feature.status === "implemented" ? "Đã code" : `Giai đoạn ${feature.planned_stage}`}</span>
                 </li>)}
-              </ul> : <p className="muted">Chưa lấy được trạng thái từ Backend. Không thể kết luận hạ tầng upload sẵn sàng; search, chat và citation chưa được triển khai.</p>}
+              </ul> : <p className="muted">Chưa lấy được trạng thái từ Backend. Không thể kết luận hạ tầng upload/search sẵn sàng; chat và citation viewer chưa được triển khai.</p>}
             </div>
           </div>
         </section>
-        <footer className="page-footer"><span>Stage 3 · Document ingestion · Không dùng cho production</span>
+        <footer className="page-footer"><span>Stage 4 · Hybrid retrieval · Không dùng cho production</span>
           {snapshot && <code title="Request ID">Request: {snapshot.request_id}</code>}
         </footer>
       </main>

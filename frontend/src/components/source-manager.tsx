@@ -63,7 +63,7 @@ function DocumentPreview({ base, source, revision }: { base: string; source: Sou
       <span>Trang {page} · {data.total} mục</span>
       <button className="refresh-button" disabled={page * 10 >= data.total} onClick={() => { setPage(page + 1); setChunks(null); setDocument(null); setError(null); }}>Trang sau</button>
     </div>}
-    <p className="muted">Chỉ xem văn bản và các đoạn có nguồn; chưa có tìm kiếm, chat hoặc citation viewer. Bộ đếm lexical không phải token của model.</p>
+    <p className="muted">Đây là nội dung trích xuất. Tìm kiếm nằm ở phần bên dưới; chưa có chat hoặc citation viewer. Bộ đếm lexical không phải token của model.</p>
   </section>;
 }
 

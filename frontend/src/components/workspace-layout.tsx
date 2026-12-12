@@ -24,8 +24,8 @@ export function WorkspaceLayout() {
         {user?.role === "admin" && <NavLink className="nav-item" to="/admin/users">Quản lý tài khoản</NavLink>}
         <NavLink className="nav-item" to="/system">Kiểm tra hệ thống</NavLink>
       </nav>
-      <div className="sidebar-note"><strong>Stage 3</strong>
-        <p>Upload, trích xuất và quản lý tài liệu riêng. Chưa có tìm kiếm nội dung hoặc chat AI.</p></div>
+      <div className="sidebar-note"><strong>Stage 4</strong>
+        <p>Upload và tìm đoạn liên quan trong tài liệu riêng khi đã cấu hình model/index local. Chưa có chat AI.</p></div>
     </aside>
     <main>
       <header className="topbar"><span>{user?.display_name} · {user?.role === "admin" ? "Quản trị viên" : "Người dùng"}</span>

@@ -52,7 +52,7 @@ def test_info_is_explicit_and_secret_free(factory, settings_factory):
     backend = response.json()["service"] == "backend"
     assert response.json()["authentication_implemented"] is backend
     implemented = {f["id"] for f in response.json()["features"] if f["status"] == "implemented"}
-    assert implemented == ({"authentication", "notebooks", "upload_ingestion"} if backend else set())
+    assert implemented == ({"authentication", "notebooks", "upload_ingestion", "hybrid_retrieval"} if backend else set())
     assert "DO_NOT_EXPOSE" not in response.text
     assert "secret-dsn" not in response.text
     assert "database_url" not in response.text
